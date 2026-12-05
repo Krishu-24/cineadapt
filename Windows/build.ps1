@@ -1,4 +1,4 @@
-param([switch]$Test, [switch]$IsolationCheck, [switch]$Run)
+param([switch]$Test, [switch]$IsolationCheck, [switch]$Run, [string]$RuntimePublicKey = '')
 # Builds the .NET solution with the pinned project-local SDK (setup-dotnet.ps1), then the two
 # first-party native probes with MSVC. Output goes to WindowsBuild\.
 $ErrorActionPreference = 'Stop'
@@ -6,7 +6,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root 'WindowsBuild'
 New-Item -ItemType Directory -Force $out | Out-Null
 . "$PSScriptRoot\dotnet.ps1"
-& $dotnet build "$PSScriptRoot\CineAdapt.Windows.slnx" -c Release --nologo -v q
+& $dotnet build "$PSScriptRoot\CineAdapt.Windows.slnx" -c Release --nologo -v q "-p:CineAdaptRuntimePublicKey=$RuntimePublicKey"
 if ($LASTEXITCODE -ne 0) { throw 'Windows compilation failed' }
 # Run the built executables the way a user would: their apphost must find the pinned runtime by itself.
 Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue

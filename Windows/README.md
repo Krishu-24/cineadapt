@@ -34,7 +34,7 @@ The solution targets current-LTS .NET (10) and builds with a pinned, project-loc
 .\Windows\build.ps1 -Run
 ```
 
-`-Test` covers policy, library scans, malformed media, descriptor seeking, six-codec PCM, embedded subtitle/chapter selection, muted GPU playback, UI responsiveness and z-order with a frozen renderer, runtime-file locking and sandbox-grant cleanup (75 checks at the last run). The GPU checks briefly show small renderer windows; run them in a normal desktop session. It does **not** run IsolationProbe. Read `WindowsBuild/test-results.txt`. Short generated fixtures do not establish UHD throughput, a zero-drop multi-hour run, sample-exact audio or physical A/V sync. Startup drop counts varied between runs.
+`-Test` covers policy, library scans, malformed media, descriptor seeking, six-codec PCM, embedded subtitle/chapter selection, muted GPU playback, UI responsiveness and z-order with a frozen renderer, runtime-file locking and sandbox-grant cleanup (79 checks at the last run). The GPU checks briefly show small renderer windows; run them in a normal desktop session. It does **not** run IsolationProbe. Read `WindowsBuild/test-results.txt`. Short generated fixtures do not establish UHD throughput, a zero-drop multi-hour run, sample-exact audio or physical A/V sync. Startup drop counts varied between runs.
 
 ## Solution layout
 
@@ -56,6 +56,18 @@ The shipped client contains no check or build-tool entry points. Both executable
 Run `.\Windows\check-scale.ps1` separately for the generated 3½-hour sparse MKV. It passed seeks near the end and back near the beginning with media beyond the 100 GB logical offset; physical allocation was about 17 MiB. This checks 64-bit file offsets and timeline seeking, not sustained UHD throughput or a full-length playback soak. Read `WindowsBuild/scale-checks.txt`.
 
 The visible H.264 fixture showed the test pattern in the attached player, with correct fullscreen aspect ratio. The helper creates its own window; the broker adopts only that process's surface. Minimized startup produced a black attached surface despite valid decode telemetry and was removed. Native pipe handles must not be bound to the parent's CLR completion port before inheritance: the child's overlapped operations caused a parent CLR crash with the original implementation.
+
+## Signed runtime lock
+
+`runtime-lock.json` lists the SHA-256 of every pinned mpv/FFmpeg file. By itself it only detects change after it was written. To make it a publisher-controlled check:
+
+```powershell
+.\WindowsBuild\CineAdapt.Checks.exe new-runtime-key D:\keys        # private key (current user only) + public key text; keep the key off this machine
+.\Windowsuild.ps1 -RuntimePublicKey (Get-Content D:\keysuntime-public-key.txt)
+.\WindowsBuild\CineAdapt.Checks.exe sign-runtime D:\keysuntime-signing-key.pem   # writes WindowsBuilduntime-lock.sig
+```
+
+With a key pinned, an unsigned or wrongly signed lock is refused before any component is trusted. Development builds pin no key and do not enforce it. The private key is never stored in the repository. This does not replace an admin-only install location; it closes lock tampering by code that lacks the key.
 
 ## Hardware baseline
 

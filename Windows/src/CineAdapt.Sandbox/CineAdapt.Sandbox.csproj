@@ -7,5 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CineAdapt.Core\CineAdapt.Core.csproj" />
     <Using Include="CineAdapt.Core" />
+    <!-- Publisher public key pinned into release builds: dotnet build -p:CineAdaptRuntimePublicKey=<base64 SPKI>. Empty = development build, signature not enforced. -->
+    <AssemblyMetadata Include="CineAdapt.RuntimePublicKey" Value="$(CineAdaptRuntimePublicKey)" />
   </ItemGroup>
 </Project>

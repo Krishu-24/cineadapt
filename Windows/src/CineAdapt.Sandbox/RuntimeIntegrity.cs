@@ -53,14 +53,18 @@ namespace CineAdapt.Windows {
             string lockPath = Path.Combine(Root, "runtime-lock.json");
             if (!File.Exists(lockPath))
                 throw new IOException("Playback components are missing. Run Windows/setup-runtime.ps1 -Approved after approving the download.");
-            string lockText;
+            string lockText; byte[] lockBytes;
             lock (holdGate) {
                 var lockStream = Hold(lockPath, null);
                 lockStream.Position = 0;
-                using (var reader = new StreamReader(lockStream, new UTF8Encoding(false), true, 4096, true))
-                    lockText = reader.ReadToEnd();
+                if (lockStream.Length > 1048576) throw new IOException("Invalid runtime lock.");
+                lockBytes = new byte[lockStream.Length];
+                int read = 0; while (read < lockBytes.Length) { int n = lockStream.Read(lockBytes, read, lockBytes.Length - read); if (n <= 0) break; read += n; }
                 lockStream.Position = 0;
+                lockText = new UTF8Encoding(false, true).GetString(lockBytes);
             }
+            // The bytes that were verified are the bytes that are parsed and the file is held open from here on.
+            RuntimeTrust.Require(Root, lockBytes);
             var files = Json.Array(Json.Get(Json.Read(lockText), "files"));
             if (files.Length == 0 || files.Length > 128)
                 throw new IOException("Invalid runtime lock.");

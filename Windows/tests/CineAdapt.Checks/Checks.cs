@@ -120,6 +120,7 @@ namespace CineAdapt.Windows {
         }
         static void Unit() {
             EdidCheck.Verify(Assert);
+            RuntimeSigning.Verify(Assert);
             var inventory = HardwareInventory.Read(); string inventoryText = inventory.Markdown();
             Assert(inventory.Outputs.Count > 0 && inventory.Endpoints.Count > 0 && inventoryText.Contains("## Measured: display outputs") && inventoryText.Contains("## Manual observations"), "hardware baseline reads displays and audio endpoints read-only and renders a run record");
             Assert(SourcePresentation.SourceCodec(new MediaTrack { Codec = "truehd" }) == "Dolby TrueHD", "TrueHD alone does not imply source Atmos");

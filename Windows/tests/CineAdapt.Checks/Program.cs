@@ -20,6 +20,14 @@ namespace CineAdapt.Windows {
                     return Checks.RunScale();
                 case "build-objects":
                     return ObjectBuild.Run();
+                case "new-runtime-key":
+                    if (args.Length == 2)
+                        return RuntimeSigning.NewKey(args[1]);
+                    break;
+                case "sign-runtime":
+                    if (args.Length == 2)
+                        return RuntimeSigning.Sign(args[1]);
+                    break;
                 case "baseline":
                     return BaselineCommand.Run();
                 case "movies":
@@ -27,7 +35,7 @@ namespace CineAdapt.Windows {
                         return MovieCheck.Run(args[1]);
                     break;
             }
-            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | movies <folder>\r\n");
+            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | new-runtime-key <dir> | sign-runtime <key.pem> | movies <folder>\r\n");
             return 2;
         }
     }
