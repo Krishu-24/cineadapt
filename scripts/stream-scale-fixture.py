@@ -78,6 +78,22 @@ cluster_start = 100_000_000_000 - start
 seek_size = len(seek_head([0, 0, 0]))
 index = seek_head([seek_size, seek_size + len(info), seek_size + len(info) + len(tracks)])
 with destination.open("wb") as output:
+    # NTFS does not make seek-created holes sparse automatically. Fail before
+    # writing a large offset if the filesystem cannot mark this generated file.
+    import os
+    if os.name == "nt":
+        import ctypes
+        import msvcrt
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        control = kernel.DeviceIoControl
+        control.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p,
+                            ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong,
+                            ctypes.POINTER(ctypes.c_ulong), ctypes.c_void_p]
+        control.restype = ctypes.c_int
+        returned = ctypes.c_ulong()
+        if not control(msvcrt.get_osfhandle(output.fileno()), 0x900C4, None, 0,
+                       None, 0, ctypes.byref(returned), None):
+            raise OSError(ctypes.get_last_error(), "Cannot mark generated fixture sparse")
     output.write(data[:header[3]])
     output.write(bytes.fromhex("18538067"))
     output.write(((cluster_start + payload_size) | (1 << 56)).to_bytes(8, "big"))

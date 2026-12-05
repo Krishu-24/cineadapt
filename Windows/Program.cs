@@ -1,0 +1,26 @@
+using System;
+using System.IO;
+using System.Windows.Forms;
+
+namespace CineAdapt.Windows {
+    internal static class Program {
+        [STAThread] static int Main(string[] args) {
+            Native.SetErrorMode(0x0001|0x0002|0x8000);
+            Native.WerSetFlags(32);
+            if(args.Length==1 && args[0]=="--self-test") return Checks.Run();
+            if(args.Length==1 && args[0]=="--check-isolation") return Checks.RunIsolation();
+            if(args.Length==1 && args[0]=="--build-objects") return ObjectBuild.Run();
+            if(args.Length==1 && args[0]=="--check-objects") return Checks.RunObjects();
+            if(args.Length==1 && args[0]=="--check-scale") return Checks.RunScale();
+            if(args.Length==2 && args[0]=="--check-movies") return MovieCheck.Run(args[1]);
+            Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
+            Application.ThreadException+=delegate(object sender,System.Threading.ThreadExceptionEventArgs e) { MessageBox.Show("CineAdapt could not complete that action. Close playback and retry.","CineAdapt"); };
+            var application=new System.Windows.Application();application.Resources=(System.Windows.ResourceDictionary)Cinema.Resource("Styles.xaml");
+            System.Windows.Forms.Integration.WindowsFormsHost.EnableWindowsFormsInterop();
+            var library=new MacLibraryWindow();
+            if(args.Length==1&&args[0]=="--review-fixture") library.ContentRendered+=delegate { library.ReviewFixture(); };
+            if(args.Length==1&&args[0]=="--review-library") library.ContentRendered+=delegate { library.LoadSamples(); };
+            application.Run(library); return 0;
+        }
+    }
+}

@@ -6,6 +6,7 @@ xcuserdata/
 DerivedData/
 work/
 CineAdaptBuild/
+WindowsBuild/
 
 # Local media, encoded fixtures, installers, and signing material
 *.mkv

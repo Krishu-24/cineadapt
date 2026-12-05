@@ -1,5 +1,7 @@
 # CineAdapt
 
+Windows development player: see [build/run instructions and parity status](Windows/README.md). The laptop output is the initial target; an external receiver is not required. Advanced Windows object rendering and Profile 7 FEL reconstruction remain incomplete.
+
 See the [current handoff and remaining work](ROADMAP.md#handoff-for-25-november-2026) for the verified playback baseline, large-file test results and open desktop report.
 
 For the checks that need a complete movie, a display or AirPods, see [the validation checklist](docs/VALIDATION-CHECKLIST.md).

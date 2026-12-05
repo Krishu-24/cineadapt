@@ -1,0 +1,98 @@
+# CineAdapt for Windows
+
+Open `WindowsBuild/CineAdapt.exe` from Explorer. Choose a local movie or folder, then **Play MKV**. The updated user scope prioritizes the laptop's current output; the external receiver test is optional device validation. The Mac and iPad targets are unchanged.
+
+The WPF library follows the Mac application's layout: folder drop area, searchable sidebar, hover inspection, one pinned detail view, centered movie card, Picture/Sound source-to-output lanes and expandable format details. Playback uses the full video viewport with compact translucent controls and an Advanced Playback menu. The broker hosts the isolated D3D11 video surface; UI and media decoding remain separate.
+
+The collection, pins, metadata and diagnostics last for the app session. Folder scans cover up to 5,000 top-level MKVs; individual selection also accepts other local containers supported by the pinned backend. Links and network paths are rejected. User movies are not copied, transcoded or modified.
+
+| Control | Behavior |
+|---|---|
+| Space / Left / Right | Play/pause; seek −10/+10 seconds |
+| 1–4 / Shift+1–4 | Seek +3 s, +10 s, +1 min, +5 min; Shift reverses |
+| F11 / Ctrl+Enter / Full screen | Toggle fullscreen; Esc exits |
+| Picture | Automatic, compatible HDR10 base, forced SDR tone mapping |
+| Sound | Automatic, channel PCM, bitstream on an eligible measured route |
+| Audio / subtitles / chapters | Embedded track selection and chapter jumps |
+| Diagnostics / Retry | Current-session evidence / reopen from the beginning |
+
+Windows endpoint, display and power notifications invalidate device snapshots; callbacks do not query drivers or restart playback themselves. Debounced readings detect endpoint replacement and changes to the same endpoint's mix/encoded formats. Playback reopens at the current position with the selected tracks and pause state. A periodic audit covers missed notifications. Read-ahead adapts to available memory and Energy Saver without changing system settings.
+
+The notification listener and profiler share one CoreAudio interop definition. A regression check keeps notifications registered while querying the endpoint on a worker thread; this catches the COM interface conflict that previously made the live UI show an unavailable device. The corrected library view was visually checked against the measured Realtek stereo/48 kHz route. Playback overlays hide when focus leaves the player, and the advanced menu scrolls within a short window.
+
+Automatic requests D3D11 hardware decoding with software fallback, GPU rendering and original timestamps. Unknown/inactive DXGI HDR state uses SDR. Picture selection is retained during frame drops. HDMI bitstream requires an API-reported digital-display endpoint and accepted driver format queries; failed initialization retries PCM. The submitted PCM layout may differ from the device mix layout. Neither proves physical output or preserved audio objects.
+
+## Build and playback checks
+
+Use the installed Visual Studio C# compiler and .NET Framework 4.8; there are no NuGet dependencies. Run from the repository root in a normal Windows desktop session, outside an outer sandbox that prevents named-pipe access:
+
+```powershell
+.\Windows\setup-runtime.ps1 -Approved # after dependency approval
+.\Windows\generate-fixtures.ps1
+.\Windows\build.ps1 -Test
+.\Windows\build.ps1 -Run
+```
+
+`-Test` covers policy, library scans, malformed media, descriptor seeking, six-codec PCM, embedded subtitle/chapter selection and muted hidden GPU playback. It does **not** run IsolationProbe. Read `WindowsBuild/test-results.txt`. Short generated fixtures do not establish UHD throughput, a zero-drop multi-hour run, sample-exact audio or physical A/V sync. Startup drop counts varied between runs.
+
+`--review-fixture` opens only the generated codec fixture and writes its device-query summary to `WindowsBuild/review-fixture.txt`; normal playback does not write that review log.
+
+Run `.\Windows\check-scale.ps1` separately for the generated 3½-hour sparse MKV. It passed seeks near the end and back near the beginning with media beyond the 100 GB logical offset; physical allocation was about 17 MiB. This checks 64-bit file offsets and timeline seeking, not sustained UHD throughput or a full-length playback soak. Read `WindowsBuild/scale-checks.txt`.
+
+The visible H.264 fixture showed the test pattern in the attached player, with correct fullscreen aspect ratio. The helper creates its own window; the broker adopts only that process's surface. Minimized startup produced a black attached surface despite valid decode telemetry and was removed. Native pipe handles must not be bound to the parent's CLR completion port before inheritance: the child's overlapped operations caused a parent CLR crash with the original implementation.
+
+## Separate isolation check
+
+`build.ps1 -IsolationCheck` is an optional, separate development check. It passed AppContainer identification, read-only selected-handle access, denied selected-path/sibling reads, denied outside writes and denied child creation. The token had no network capabilities; a two-second loopback connection attempt timed out. This is not an explicit network access-denied result or firewall audit.
+
+The first console-subsystem probe failed and produced Windows error dialogs during development. The corrected probe uses a Windows-subsystem entry point. Process-specific error handling now avoids OS error UI. No global error-reporting or security settings were changed. The probe is not part of normal player startup or the playback test suite.
+
+## Advanced object decoder
+
+The user approved project-local Rust tools and pinned source. These are optional development inputs, not enabled object playback:
+
+```powershell
+python Windows/setup-object-tools.py
+.\Windows\prepare-object-linker.ps1
+.\Windows\build.ps1
+$build = Start-Process .\WindowsBuild\CineAdapt.exe '--build-objects' -WindowStyle Hidden -PassThru -Wait
+Get-Content WindowsBuild/object-build.log
+.\Windows\build-object-probe.ps1
+$check = Start-Process .\WindowsBuild\CineAdapt.exe '--check-objects' -WindowStyle Hidden -PassThru -Wait
+Get-Content WindowsBuild/object-checks.txt
+```
+
+Build scripts run offline in a separate AppContainer: at most 16 processes, 6 GiB job memory and three minutes per Cargo command. Writes are limited to generated target/tmp/cargo-home/probe directories. The Microsoft linker/import libraries are copied from the installed toolchain into the project cache; installed permissions are unchanged. The player keeps its stricter one-process policy.
+
+The existing `Streaming/TrueHDObjects.rs` bridge compiled to a Windows DLL. The read-only, six-second/512 MiB reference check returned 16,000 frames/12 lanes/121 position events and 5,600 frames/16 lanes/60 events. It rejected the bed-only reference, unsupported 192 kHz presentation, three-byte input and oversized input. The live bridge discards preroll, so these counts differ from the deeper Mac decoder probe. This verifies extraction and admission, not a Windows spatial renderer or reference render comparison.
+
+## Feature parity status
+
+| Mac feature | Windows status / evidence |
+|---|---|
+| Session library, filtering, pinning, forgetting | Implemented; native file selection/source inspection and automated folder scan checked |
+| Local playback, pause, seek, retry | Implemented; generated fixtures and visible UI checked |
+| Hardware H.264 / HEVC Main 10 | D3D11VA reported, including P010 HEVC surfaces |
+| FLAC, AAC, AC-3, E-AC-3, TrueHD, DTS | Six generated tracks decoded to six-channel PCM; track changes and seeks checked |
+| DTS-HD HRA/MA, 7.1, 192 kHz | Upstream potential; matching Windows references pending |
+| SubRip / chapters | Embedded selection and timestamp seek checked; visual cue timing pending |
+| Fullscreen / shortcuts | Implemented; visible fullscreen/aspect ratio checked; complete shortcut matrix pending |
+| HDR10 to SDR | PQ/BT.2020 P010 source and SDR BT.709 target reported; physical color/luminance pending |
+| Physical HDR10 | Automatic path present; HDR display validation pending |
+| Dolby Vision 8.1 / HDR10+ | Upstream renderer potential; Windows references/output unverified |
+| Profile 7 FEL reconstruction | Mac Metal code is not ported; enhancement layers must not be claimed preserved |
+| TrueHD object extraction | Separate Windows DLL/probe built and reference-tested; not connected to playback |
+| Fixed speaker/headphone objects | Windows renderer and source-timed integration remain unimplemented |
+| AirPods head tracking | Apple framework integration unavailable on Windows; no equivalent claimed |
+| HDMI bitstream | Policy, driver queries and PCM initialization fallback implemented; receiver test pending |
+| Route changes | Native notifications, debounced snapshots and position-preserving reopen implemented; physical reconnect testing pending |
+| Sparse 100 GB / 3½-hour timeline | Generated sparse fixture passed early/late seeks; sustained UHD and full-length soak pending |
+| Incomplete MKVs | Conservative seek-bound handling remains pending |
+
+This is a development player, **not complete Mac feature parity**. Continue with the Windows object renderer, synchronization, Dolby/HDR references, incomplete-file seek bounds and long-file checks before marking parity complete.
+
+## Isolation and retention
+
+The parser receives one read-only regular-file handle, private inherited duplex IPC and a bounded diagnostic pipe. It receives no media path, folder grant or network capabilities. Config, scripts, default keybindings, external references/tracks, embedded fonts and disk caches are disabled. Only allowlisted first-party key commands are registered. Helpers are job-bound, memory-limited, heartbeat-monitored and terminated on session close.
+
+AppContainer creates Windows-managed per-app profile storage. Runtime grants apply only to generated project directories. The UI is a normal desktop broker, not an AppContainer app. It writes no movie history or user-media diagnostics; test logs concern generated/reviewed fixtures. The runtime lock is a development integrity check, not a signed distribution trust root. Signing, packaging, uninstall/cleanup, full dependency auditing and broader containment tests remain open.

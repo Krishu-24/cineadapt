@@ -1,5 +1,15 @@
 # Capability matrix
 
+## Windows target — 5 December 2026
+
+The new native Windows broker and isolated mpv backend are separate from the Apple implementation below. Short local checks reported D3D11VA for H.264 and P010 HEVC Main 10, GPU rendering, WASAPI submission, six-codec channel PCM, track switching, embedded subtitle/chapter selection and late seeking. Visible playback/fullscreen was checked with a generated pattern. The current display reports 1920 × 1200, 8 bits per color and inactive PQ HDR; the Realtek default mix is stereo at 48 kHz. Physical output and long UHD movies remain unverified.
+
+A separately built Windows TrueHD object bridge passed positioned references and input rejection checks. It is not connected to an audio renderer. Profile 7 FEL reconstruction is not ported. See the [Windows parity matrix](../Windows/README.md#feature-parity-status) for implemented, theoretical and pending paths; no Mac verification result transfers automatically to Windows.
+
+The library and compact playback controls now follow the Mac design using WPF. Native endpoint/display/power notifications and adaptive bounded caching are implemented. The Windows notification registration/release check passed. A generated 3½-hour sparse MKV passed seeking beyond the 100 GB offset and back near the start, with about 17 MiB physically allocated. This is not a sustained UHD or full-length soak result. Decoder-reported TrueHD Atmos profiles are labeled as source evidence separately from PCM delivery.
+
+## Apple targets
+
 Status meanings: **implemented** means code exists; **verified** means observed on a named setup with diagnostics; **theoretical** is an upstream/API claim only.
 
 | Capability | Theoretical basis | Implemented | Verified | Notes |
