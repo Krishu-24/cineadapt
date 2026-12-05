@@ -15,7 +15,7 @@ namespace CineAdapt.Windows {
         static void Assert(bool value,string label) { if(!value) throw new Exception("FAIL: "+label); report.AppendLine("PASS: "+label); }
         internal static int Run() {
             int code=0;
-            try { Unit(); Integration().GetAwaiter().GetResult(); Incomplete().GetAwaiter().GetResult(); Codecs().GetAwaiter().GetResult(); Renderer().GetAwaiter().GetResult(); }
+            try { Unit(); Integration().GetAwaiter().GetResult(); Incomplete().GetAwaiter().GetResult(); Codecs().GetAwaiter().GetResult(); Renderer().GetAwaiter().GetResult(); HungHelper().GetAwaiter().GetResult(); }
             catch(Exception ex) { report.AppendLine(ex.ToString()); code=1; }
             File.WriteAllText(Path.Combine(Runtime.Root,"test-results.txt"),report.ToString()); return code;
         }
@@ -207,6 +207,44 @@ namespace CineAdapt.Windows {
                                     Assert(Json.Number(backend.Property("time-pos"),0)>=5.9,name+" late GPU seek resumes");
                                 } catch { report.AppendLine("GPU helper log: "+backend.HelperLog); throw; }
                             }
+                        }
+                        complete.TrySetResult(true);
+                    } catch(Exception ex) { complete.TrySetException(ex); }
+                    finally { form.Close(); }
+                };
+                Application.Run(form);
+            });
+            thread.IsBackground=true; thread.SetApartmentState(ApartmentState.STA); thread.Start();
+            return complete.Task;
+        }
+        // A hung or hostile renderer must not freeze the broker's UI thread. Freeze the
+        // helper completely, then exercise every UI operation that touches its surface.
+        static Task HungHelper() {
+            var complete=new TaskCompletionSource<bool>();
+            var thread=new Thread(delegate() {
+                var form=new Form { Text="CineAdapt hung-helper check",Size=new Size(720,480),Opacity=0,ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new Point(0,0) };
+                var panel=new Panel { Dock=DockStyle.Fill }; form.Controls.Add(panel); PlaybackBackend active=null;
+                form.FormClosed+=delegate { if(active!=null) active.Dispose(); };
+                form.Shown+=async delegate {
+                    try {
+                        var audio=AudioProfiler.Read(); var display=DisplayProfiler.Read(Screen.FromControl(form).DeviceName);
+                        using(var backend=new PlaybackBackend()) {
+                            active=backend;
+                            try {
+                                await backend.Open(Path.Combine(Runtime.Root,"fixtures","hdr10.mkv"),Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,audio,display),panel.Handle,false,true,0);
+                                await Task.Delay(800);
+                                backend.PlaceVideo(panel.RectangleToScreen(panel.ClientRectangle),true,true); await Task.Delay(400);
+                                Assert(backend.VideoAbove(form.Handle),"isolated video window sits above the player window without being its child or owned window");
+                                backend.SuspendForCheck();
+                                var clock=Stopwatch.StartNew();long mark=0;Action<string> lap=delegate(string step) { report.AppendLine("  "+step+": "+(clock.ElapsedMilliseconds-mark)+" ms");mark=clock.ElapsedMilliseconds; };
+                                form.ClientSize=new Size(640,400); lap("resize form");
+                                backend.PlaceVideo(panel.RectangleToScreen(panel.ClientRectangle),true,false); lap("publish placement");
+                                form.WindowState=FormWindowState.Minimized; Application.DoEvents(); lap("minimize");
+                                form.WindowState=FormWindowState.Normal; Application.DoEvents(); lap("restore");
+                                form.ClientSize=new Size(800,500); backend.PlaceVideo(panel.RectangleToScreen(panel.ClientRectangle),true,false); Application.DoEvents(); lap("resize again");
+                                clock.Stop(); report.AppendLine("UI operations with frozen helper: "+clock.ElapsedMilliseconds+" ms");
+                                Assert(clock.ElapsedMilliseconds<1000,"frozen renderer cannot block UI resize, minimize or restore");
+                            } catch { report.AppendLine("Hung-helper log: "+backend.HelperLog); throw; }
                         }
                         complete.TrySetResult(true);
                     } catch(Exception ex) { complete.TrySetException(ex); }

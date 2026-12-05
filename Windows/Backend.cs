@@ -28,13 +28,16 @@ namespace CineAdapt.Windows {
         double availableEnd,seekDelta;
         internal double AvailableSeekLimit { get { lock(gate) { double duration=Json.Number(Property("duration"),0);return Container!=null&&Container.Incomplete ? Math.Max(0,Math.Min(duration,Math.Max(availableEnd,Container.IndexedSeconds-Math.Max(0,Json.Number(Property("demuxer-start-time"),0))))-.05) : duration; } } }
         internal double ConsumeSeekDelta() { lock(gate) { double value=seekDelta;seekDelta=0;return value; } }
-        IntPtr videoWindow;
-        int videoWidth,videoHeight; string uiAction;
+        VideoSurface surface; string uiAction;
         internal string ConsumeUiAction() { lock(gate) { string result=uiAction; uiAction=null; return result; } }
-        internal void ResizeVideo(int width,int height) { if(videoWindow!=IntPtr.Zero&&width>0&&height>0&&(width!=videoWidth||height!=videoHeight)) { WindowBridge.Resize(videoWindow,width,height); videoWidth=width; videoHeight=height; } }
+        // Publishes where the isolated video window belongs; never blocks on the helper.
+        internal void PlaceVideo(System.Drawing.Rectangle screenBounds,bool visible,bool raiseToTop) { var current=surface; if(current!=null) current.Place(screenBounds,visible,raiseToTop); }
+        internal bool VideoAbove(IntPtr window) { var current=surface; return current==null||current.IsAbove(window); }
         readonly StringBuilder logTail=new StringBuilder();
         internal string HelperLog { get { lock(gate) return logTail.ToString(); } }
         internal bool Ended { get { return process != null && process.HasExited; } }
+        // Check hook: freezes every helper thread so UI isolation can be measured.
+        internal void SuspendForCheck() { if(process!=null) process.Suspend(); }
         internal string Failure { get { lock(gate) return failure; } }
         internal object Property(string key) { lock(gate) { object value; return properties.TryGetValue(key,out value) ? value : null; } }
         internal Dictionary<string,object> Snapshot() { lock(gate) return new Dictionary<string,object>(properties); }
@@ -78,7 +81,7 @@ namespace CineAdapt.Windows {
                 var ready=Stopwatch.StartNew();
                 while(Property("current-vo")==null&&ready.ElapsedMilliseconds<6000&&!Ended&&Failure==null) await Task.Delay(50);
                 if(Property("current-vo")==null) throw new IOException("The GPU renderer could not initialize. Playback remains stopped.");
-                videoWindow=WindowBridge.Attach(process.Id,window);
+                surface=VideoSurface.Attach(process.Id,window);
             }
             if(!headless) await Set("pause",false);
             if(Container.Incomplete&&start>0)await Seek(start,true);
@@ -198,38 +201,10 @@ namespace CineAdapt.Windows {
         }
         public void Dispose() {
             disposed=true; Fail("Playback closed.");
+            if(surface!=null) surface.Dispose();
             if(process!=null) { process.Kill(); process.Dispose(); }
             if(client!=null) client.Dispose();
         }
-    }
-    internal static class WindowBridge {
-        internal static IntPtr Attach(int process,IntPtr parent) {
-            IntPtr target=IntPtr.Zero;
-            EnumWindows(delegate(IntPtr window,IntPtr unused) { uint pid; GetWindowThreadProcessId(window,out pid); var name=new StringBuilder(64); GetClassName(window,name,name.Capacity); if(pid==(uint)process&&name.ToString()=="mpv") { target=window; return false; } return true; },IntPtr.Zero);
-            if(target==IntPtr.Zero) throw new IOException("The isolated renderer did not expose its video surface.");
-            // The broker adopts only its own low-integrity child's window. The
-            // parser is never granted permission to create children of UI windows.
-            SetLastError(0); IntPtr old=SetParent(target,parent); int error=Marshal.GetLastWin32Error();
-            if(old==IntPtr.Zero&&error!=0) throw new System.ComponentModel.Win32Exception(error,"Could not attach the isolated video surface.");
-            long style=GetWindowLongPtr(target,-16).ToInt64();
-            style=(style&~(0x80000000L|0x20000000L|0x00cf0000L))|0x40000000L|0x10000000L;
-            SetWindowLongPtr(target,-16,(IntPtr)style); ShowWindow(target,9);
-            Rect bounds; GetClientRect(parent,out bounds); Resize(target,bounds.Right,bounds.Bottom); return target;
-        }
-        internal static void Resize(IntPtr child,int width,int height) { SetWindowPos(child,IntPtr.Zero,0,0,width,height,0x0010|0x0004|0x0020); }
-        internal static void Restore(IntPtr child) { ShowWindow(child,9); }
-        [StructLayout(LayoutKind.Sequential)] struct Rect { public int Left,Top,Right,Bottom; }
-        delegate bool EnumCallback(IntPtr window,IntPtr parameter);
-        [DllImport("user32.dll")] static extern bool EnumWindows(EnumCallback callback,IntPtr parameter);
-        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint process);
-        [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window,StringBuilder name,int capacity);
-        [DllImport("user32.dll",SetLastError=true)] static extern IntPtr SetParent(IntPtr window,IntPtr parent);
-        [DllImport("kernel32.dll")] static extern void SetLastError(uint error);
-        [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr window,int index);
-        [DllImport("user32.dll",EntryPoint="SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr window,int index,IntPtr value);
-        [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window,out Rect rect);
-        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
-        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window,int command);
     }
     internal sealed class PrivatePipe : IDisposable {
         internal IntPtr Handle;

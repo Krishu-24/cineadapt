@@ -53,7 +53,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int) {
         &&GetProcessMitigationPolicy(GetCurrentProcess(),ProcessExtensionPointDisablePolicy,&extension,sizeof(extension))&&extension.DisableExtensionPoints
         &&GetProcessMitigationPolicy(GetCurrentProcess(),ProcessControlFlowGuardPolicy,&cfg,sizeof(cfg))&&cfg.EnableControlFlowGuard
         &&GetProcessMitigationPolicy(GetCurrentProcess(),ProcessImageLoadPolicy,&image,sizeof(image))&&image.NoRemoteImages&&image.NoLowMandatoryLabelImages;
-    JOBOBJECT_BASIC_UI_RESTRICTIONS ui={}; DWORD uiBytes=0; const DWORD expectedUi=0xFE;
+    JOBOBJECT_BASIC_UI_RESTRICTIONS ui={}; DWORD uiBytes=0; const DWORD expectedUi=0xFF;
     bool jobUi=QueryInformationJobObject(NULL,JobObjectBasicUIRestrictions,&ui,sizeof(ui),&uiBytes)&&(ui.UIRestrictionsClass&expectedUi)==expectedUi;
     char json[2048]; int length=sprintf_s(json,"{\"mitigations\":%s,\"jobUiRestricted\":%s,\"container\":%s,\"selectedHandleReadable\":%s,\"selectedHandleReadOnly\":%s,\"sourcePathDenied\":%s,\"siblingDenied\":%s,\"outsideWriteDenied\":%s,\"noNetworkCapabilities\":%s,\"connectionAbsent\":%s,\"networkAccessDeniedError\":%s,\"networkError\":%d,\"childDenied\":%s,\"childError\":%lu}\n",mitigations?"true":"false",jobUi?"true":"false",isolated?"true":"false",read?"true":"false",readOnly?"true":"false",sourceDenied?"true":"false",siblingDenied?"true":"false",writeDenied?"true":"false",noNetworkCapabilities?"true":"false",connectionAbsent?"true":"false",networkDenied?"true":"false",networkError,childDenied?"true":"false",childError);
     WriteFile(GetStdHandle(STD_OUTPUT_HANDLE),json,length,&written,NULL); LocalFree(argv);

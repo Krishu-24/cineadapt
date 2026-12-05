@@ -20,10 +20,11 @@ namespace CineAdapt.Windows {
         // high-entropy ASLR, strict handle checks, extension points off, CFG, no remote or
         // low-integrity image loads.
         internal const ulong HelperMitigations = 0x1UL | 0x4UL | (1UL << 12) | (1UL << 16) | (1UL << 20) | (1UL << 24) | (1UL << 32) | (1UL << 40) | (1UL << 52) | (1UL << 56);
-        // JOB_OBJECT_UILIMIT_*: READ/WRITECLIPBOARD, SYSTEMPARAMETERS, DISPLAYSETTINGS,
-        // GLOBALATOMS, DESKTOP, EXITWINDOWS. HANDLES is added once the video surface no
-        // longer shares a window tree with the broker.
-        internal const uint HelperUiRestrictions = 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x80;
+        // JOB_OBJECT_UILIMIT_*: HANDLES (no USER handles of processes outside the job),
+        // READ/WRITECLIPBOARD, SYSTEMPARAMETERS, DISPLAYSETTINGS, GLOBALATOMS, DESKTOP,
+        // EXITWINDOWS. HANDLES is safe because the video window shares no window tree with
+        // the broker.
+        internal const uint HelperUiRestrictions = 0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x80;
         internal void Suspend() { if (process != IntPtr.Zero) Native.NtSuspendProcess(process); }
         static void Mark(string stage) { if(Trace!=null) Trace(stage); }
         IntPtr process, job;

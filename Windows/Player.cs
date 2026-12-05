@@ -36,8 +36,8 @@ namespace CineAdapt.Windows {
             this.movie=movie;this.preview=preview;Text=movie.Name;BackColor=System.Drawing.Color.Black;ClientSize=new Size(940,610);MinimumSize=new Size(480,320);StartPosition=Forms.FormStartPosition.CenterScreen;KeyPreview=true;
             video.Dock=Forms.DockStyle.Fill;video.BackColor=System.Drawing.Color.Black;Controls.Add(video);
             Shown+=async delegate { Cinema.DarkTitle(Handle);notifications=new DeviceNotifications(delegate { devicesDirty=true; });transport=new TransportOverlay(this);transport.Open();await Restart(true);timer.Start(); };
-            timer.Tick+=async delegate { if(closing)return;if(backend!=null) { backend.ResizeVideo(video.ClientSize.Width,video.ClientSize.Height);string action=backend.ConsumeUiAction();if(action=="cineadapt-fullscreen"||(action=="cineadapt-exit-fullscreen"&&fullScreen))ToggleFullscreen();double delta=backend.ConsumeSeekDelta();if(delta!=0)await Act(()=>backend.Seek(delta,false)); }if(transport!=null)transport.Update();bool settling=stableRoute>0||stableDisplay>0;int audit=notifications!=null&&notifications.Available&&!settling ? 300 : 30;if((devicesDirty&&DateTime.UtcNow-lastDevices>TimeSpan.FromSeconds(1))||++routeTicks>=audit) { routeTicks=0;devicesDirty=false;lastDevices=DateTime.UtcNow;await RefreshRoute(); } };
-            Move+=delegate { devicesDirty=true;if(transport!=null)transport.Arrange(); };Resize+=delegate { if(transport!=null)transport.Arrange(); };
+            timer.Tick+=async delegate { if(closing)return;if(backend!=null) { SyncVideo();string action=backend.ConsumeUiAction();if(action=="cineadapt-fullscreen"||(action=="cineadapt-exit-fullscreen"&&fullScreen))ToggleFullscreen();double delta=backend.ConsumeSeekDelta();if(delta!=0)await Act(()=>backend.Seek(delta,false)); }if(transport!=null)transport.Update();bool settling=stableRoute>0||stableDisplay>0;int audit=notifications!=null&&notifications.Available&&!settling ? 300 : 30;if((devicesDirty&&DateTime.UtcNow-lastDevices>TimeSpan.FromSeconds(1))||++routeTicks>=audit) { routeTicks=0;devicesDirty=false;lastDevices=DateTime.UtcNow;await RefreshRoute(); } };
+            Move+=delegate { devicesDirty=true;SyncVideo();if(transport!=null)transport.Arrange(); };Resize+=delegate { SyncVideo();if(transport!=null)transport.Arrange(); };
             KeyDown+=async delegate(object sender,Forms.KeyEventArgs e) {
                 if(e.KeyCode==Forms.Keys.F11||(e.Control&&e.KeyCode==Forms.Keys.Enter)) { ToggleFullscreen();e.Handled=true;return; }
                 if(e.KeyCode==Forms.Keys.Escape&&fullScreen) { ToggleFullscreen();e.Handled=true;return; }
@@ -46,8 +46,13 @@ namespace CineAdapt.Windows {
                 else if(e.KeyCode==Forms.Keys.Left||e.KeyCode==Forms.Keys.Right) { e.Handled=true;await Act(()=>backend.Seek(e.KeyCode==Forms.Keys.Left ? -10 : 10,false)); }
                 else { int digit=(int)e.KeyCode-(int)Forms.Keys.D1;if(digit<0||digit>3)digit=(int)e.KeyCode-(int)Forms.Keys.NumPad1;if(digit>=0&&digit<4) { double seek=new[]{3.0,10,60,300}[digit]*(e.Shift ? -1 : 1);e.Handled=true;await Act(()=>backend.Seek(seek,false)); } }
             };
+            Activated+=delegate { SyncVideo(true); };
             FormClosing+=delegate { closing=true;timer.Stop();timer.Dispose();if(notifications!=null)notifications.Dispose();if(transport!=null)transport.Close();if(backend!=null)backend.Dispose(); };
         }
+        // Publishes the video area's screen rectangle to the isolated renderer's window.
+        // While the player has focus the renderer must stay above it; any activation, owned-window change or
+        // shell action can reorder the two, so the order is re-checked on every tick.
+        internal void SyncVideo(bool raise=false) { var current=backend; if(current==null||closing||IsDisposed)return; if(!raise&&HasPlaybackFocus&&!current.VideoAbove(Handle))raise=true; current.PlaceVideo(video.RectangleToScreen(video.ClientRectangle),WindowState!=Forms.FormWindowState.Minimized&&Visible,raise); }
         internal async Task Act(Func<Task> action) { try { if(!busy)await action(); }catch(Exception ex) { fallback=ex.Message; } }
         internal async Task Restart(bool beginning) {
             if(busy||closing)return;busy=true;double position=beginning||backend==null ? 0 : Json.Number(backend.Property("time-pos"),0);
@@ -60,6 +65,7 @@ namespace CineAdapt.Windows {
                 catch { if(plan.BitstreamCodecs.Length==0||closing)throw;retry=true; }
                 if(retry) { next.Dispose();next=new PlaybackBackend();backend=next;fallback="Encoded output rejected playback. Using channel PCM; objects are omitted.";await next.Open(movie.Path,Optimizer.Decide(Picture,SoundMode.Pcm,audio,display),video.Handle,false,false,position,preview ? 30 : 0); }
                 if(closing)return;
+                SyncVideo(true);
                 if(aid is int)await next.SelectAudio(aid);if(sid is int)await next.Set("sid",sid);if(paused)await next.Set("pause",true);
                 if(Sound==SoundMode.Bitstream&&plan.BitstreamCodecs.Length==0)fallback=plan.Reason;
             }catch(Exception ex) { fallback="CineAdapt couldn’t open the selected movie. "+ex.Message;next.Dispose();backend=null; }
@@ -125,7 +131,7 @@ namespace CineAdapt.Windows {
             bool paused=backend==null||Object.Equals(backend.Property("pause"),true)||Object.Equals(backend.Property("eof-reached"),true);
             bool visible=!player.Fullscreen||IsMouseOver||advanced.IsOpen||dragging||keepVisible||paused||player.Busy||DateTime.UtcNow-motion<TimeSpan.FromSeconds(3);
             if(!player.HasPlaybackFocus) { advanced.IsOpen=false;visible=false; }
-            if(player.WindowState==Forms.FormWindowState.Minimized)visible=false;if(visible&&!IsVisible)Show();else if(!visible&&IsVisible)Hide();if(visible)Arrange();
+            if(player.WindowState==Forms.FormWindowState.Minimized)visible=false;if(visible&&!IsVisible)Show();else if(!visible&&IsVisible)Hide();if(Topmost!=visible)Topmost=visible;if(visible)Arrange();
             updating=true;
             try {
                 double total=backend==null ? 0 : Json.Number(backend.Property("duration"),0),current=backend==null ? 0 : Json.Number(backend.Property("time-pos"),0);if(player.Preview)total=Math.Min(30,total);
