@@ -467,6 +467,12 @@ namespace CineAdapt.Windows {
                     var note = Find<TextBlock>("PictureNote");
                     note.Visibility = source.PictureNote == null ? Visibility.Collapsed : Visibility.Visible;
                     note.Text = source.PictureNote ?? "";
+                    // Where the Mac offers "Dolby Vision", show why it is absent here instead of hiding the row. Disabled, never selectable.
+                    var unavailable = picture.Items.OfType<ComboBoxItem>().FirstOrDefault();
+                    if (source.PictureNote != null && unavailable == null)
+                        picture.Items.Insert(1, new ComboBoxItem { Content = "Dolby Vision (not available on Windows)", IsEnabled = false, Opacity = 0.55 });
+                    else if (source.PictureNote == null && unavailable != null)
+                        picture.Items.Remove(unavailable);
                     note.Foreground = (Brush)System.Windows.Application.Current.FindResource(source.PictureNoteIsLoss ? "Issue" : "Muted");
                     Find<TextBlock>("SoundSummary").Text = source.Sound + " → " + source.AudioDelivery;
                     var loss = Find<TextBlock>("Loss");

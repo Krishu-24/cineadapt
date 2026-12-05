@@ -85,6 +85,11 @@ User report: no Dolby Vision choice like the Mac's for a Dolby Vision movie, and
 - Sidebar rows now use middle truncation (`Cinema.Middle`, 34 characters; full name in the tooltip) and the hero title is capped at three lines with an ellipsis, as the Mac does (`lineLimit(1)` / `lineLimit(3)` with middle truncation). **Why:** scene-release names such as the Avatar one are over 100 characters; end-truncation hid the resolution/audio tags. WPF cannot truncate in the middle by width, so the cut is by character count and approximate.
 - The first screenshot (empty library with the title bar and left margin clipped) could not be reproduced: launching and maximizing the empty library here renders normally (window rect −9,−9 to 1929,1149 on the 1920×1200 display). Unknown cause; if it recurs, note what was done just before (maximize, snap, monitor change).
 
+### 9b. "Still no Dolby Vision" (screenshot of the Picture menu on Avatar)
+
+- The menu offered Automatic / HDR10 Base / SDR only, which is correct for this player: there is no Dolby Vision output path on Windows (section 9). Rather than leave the row silently missing where the Mac shows it, a **disabled** row, "Dolby Vision (not available on Windows)", now appears when the source declares Dolby Vision. It cannot be selected and does nothing; it exists so the reason is visible in the menu itself.
+- **Not verified visually:** the only Dolby Vision file is the user's 55 GB movie, which the review fixtures do not use; the build and 96/96 checks pass, but the row has not been seen on screen.
+
 ## 10. What remains and why it was not done
 
 | Item | Blocker |
