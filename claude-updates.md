@@ -136,9 +136,21 @@ Record: `WindowsBuild/hdmi-baseline-connected.md` (git-ignored, kept locally). R
 | Avatar track 1, E-AC-3 5.1 | `spdif-eac3`, 192 kHz | |
 | Avatar track 2, TrueHD + Atmos 7.1 | `spdif-truehd`, 192 kHz, 8 ch | first attempt failed with "seek did not restart playback within five seconds"; retry passed (intermittent, cause not isolated) |
 | The Odyssey, DTS-HD MA 5.1 | `spdif-dtshd`, 192 kHz, 8 ch | needed start offset 120 s |
-| Top Gun Maverick, E-AC-3 5.1 (Atmos per file name) | `spdif-eac3`, 192 kHz | mpv reports no Atmos profile for this track; the file name is not evidence, so "Atmos" is not claimed from the app side |
+| Top Gun Maverick, E-AC-3 5.1 | `spdif-eac3`, 192 kHz | mpv reports profile "Dolby Digital Plus + Dolby Atmos" once the track is decoding (my earlier note that it reported none was wrong: the probe listed tracks before decode, when E-AC-3 profiles are not yet known) |
 
-Not covered: plain DTS core, PCM (Sound = PCM), and any receiver-side confirmation. The user reads the HT-A9 display for the latter; results are recorded below once given.
+Not covered: plain DTS core and PCM (Sound = PCM). **Receiver side:** the user read the HT-A9 display during the sweep and reported that it registered every format correctly (their statement; not independently observable by the app). The five rows above are therefore submitted *and* user-confirmed.
+
+## 9g. Fixes for the problems met during the sweep
+
+| Problem | Cause found | Fix |
+|---|---|---|
+| "Seek did not restart playback within five seconds" (TrueHD track switch; The Odyssey at 900 s) | Fixed 5 s wait too short for a cold read on a USB SSD and for reopening an exclusive bitstream device. *The Odyssey* is also a truncated download (20.3 GB on disk, 88.2 GB declared, 2,369 s indexed); the app already flags it and limits seeking. | `MpvBackend.Seek` waits up to 20 s (still bounded); the error text now says so. The Odyssey now opens at 900 s. |
+| "Container header check ... exceeded three seconds" | Same cold USB drive plus the incomplete-file tail scan. | Sandboxed header probe deadline raised to 10 s (still bounded and killed on expiry). |
+| A PCM run was reported as a passthrough success | Windows' default output had moved to Realtek speakers (the HDMI endpoint was inactive), so the app correctly chose PCM and said so, but the probe still played and exited 0. | `audio-passthrough` now refuses to run without an encoded route (exit 3, "NOT RUN"). |
+| Fallback reasons invisible in the helper log | mpv log was warn-only. | mpv `ao`, `ad`, `cplayer` modules log at info, so the real decoder/output negotiation is recorded in the helper log. |
+| Probe could not show container state on failure | Report skipped it. | Report adds container summary, file size, declared end and indexed seconds. |
+
+Not fixed (not a code fault): the HDMI audio endpoint "Mi TV (NVIDIA High Definition Audio)" is currently inactive in Windows (the app is correctly using channel PCM on the laptop speakers), and the Odyssey file is truncated. The seek fixes above were verified on the Odyssey without the HDMI route; the TrueHD track-switch retry has not been re-verified since the endpoint went inactive.
 
 ## 10. What remains and why it was not done
 

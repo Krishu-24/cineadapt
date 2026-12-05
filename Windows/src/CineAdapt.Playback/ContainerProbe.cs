@@ -16,6 +16,9 @@ using Microsoft.Win32.SafeHandles;
 namespace CineAdapt.Windows {
     // Reads the MKV segment header inside the isolated container probe; never parses in-process.
     internal static class ContainerProbe {
+        // The probe stays sandboxed and bounded. Ten seconds covers a USB drive waking from idle and an incomplete file's tail scan;
+        // the earlier three seconds timed out on a cold external SSD.
+        const int HeaderDeadlineMilliseconds = 10000;
         internal static Task<ContainerEvidence> Read(FileStream input, Func<bool> canceled) {
             return Task.Run(delegate {
                 string executable = Path.Combine(Runtime.Root, "container-runtime", "ContainerProbe.exe");
@@ -38,9 +41,9 @@ namespace CineAdapt.Windows {
                     int elapsed = 0;
                     while (!child.Wait(50)) {
                         elapsed += 50;
-                        if (canceled() || elapsed >= 3000) {
+                        if (canceled() || elapsed >= HeaderDeadlineMilliseconds) {
                             child.Kill();
-                            throw new IOException("Container header check canceled or exceeded three seconds.");
+                            throw new IOException("Container header check canceled or exceeded " + HeaderDeadlineMilliseconds / 1000 + " seconds (the drive may still be waking from idle).");
                         }
                     }
                     if (child.ExitCode != 0)

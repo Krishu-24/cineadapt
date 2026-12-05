@@ -25,6 +25,12 @@ namespace CineAdapt.Windows {
                         report.AppendLine("Spatial: " + audio.SpatialSummary);
                         report.AppendLine("Requested bitstream codecs: " + (plan.BitstreamCodecs.Length == 0 ? "none (PCM)" : String.Join(",", plan.BitstreamCodecs)));
                         report.AppendLine("Plan reason: " + plan.Reason);
+                        if (plan.BitstreamCodecs.Length == 0) {
+                            // A PCM run is not a passthrough test: say so and fail instead of playing and reporting success.
+                            code = 3;
+                            report.AppendLine("NOT RUN: the plan has no encoded transports on this route, so playback would be PCM. Make the HDMI endpoint (for example \"Mi TV (NVIDIA High Definition Audio)\") the Windows default output and retry.");
+                            return;
+                        }
                         using (var backend = new MpvBackend()) {
                             try {
                                 await backend.Open(path, plan, surface.Handle, false, false, start);
@@ -41,8 +47,13 @@ namespace CineAdapt.Windows {
                                 foreach (string property in new[] { "current-ao", "audio-codec-name", "audio-codec", "audio-params", "audio-out-params", "audio-device", "audio-exclusive", "avsync", "frame-drop-count" }) {
                                     try { report.AppendLine(property + " = " + Json.Write(await backend.Get(property))); } catch (Exception ex) { report.AppendLine(property + " unavailable (" + ex.Message + ")"); }
                                 }
+                                if (backend.Container != null) report.AppendLine("Container: " + backend.Container.Summary + " file " + backend.Container.FileBytes + " B, declared end " + backend.Container.DeclaredEnd + " B, indexed " + backend.Container.IndexedSeconds.ToString("0.0") + " s");
                                 report.AppendLine("Helper log: " + backend.HelperLog);
-                            } catch (Exception ex) { code = 1; report.AppendLine("Failed: " + ex.Message + " | " + backend.HelperLog); }
+                            } catch (Exception ex) {
+                                code = 1;
+                                report.AppendLine("Failed: " + ex.Message + " | " + backend.HelperLog);
+                                if (backend.Container != null) report.AppendLine("Container: " + backend.Container.Summary + " file " + backend.Container.FileBytes + " B, declared end " + backend.Container.DeclaredEnd + " B, indexed " + backend.Container.IndexedSeconds.ToString("0.0") + " s");
+                            }
                         }
                     } catch (Exception ex) { code = 1; report.AppendLine(ex.ToString()); } finally { window.Close(); }
                 };

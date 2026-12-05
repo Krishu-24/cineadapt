@@ -325,7 +325,7 @@ namespace CineAdapt.Windows {
                 SandboxedProcess.Trace("IPC writer ready");
             Task reader = Task.Run((Func<Task>)ReadLoop);
             Task log = Task.Run(() => DrainLog());
-            await Request(new object[] { "request_log_messages", "warn" }, 3000);
+            await Request(new object[] { "request_log_messages", "info" }, 3000);
             if (!headless) {
                 string[][] bindings = { new[] { "SPACE", "cycle pause" }, new[] { "LEFT", "seek -10 relative+exact" }, new[] { "RIGHT", "seek 10 relative+exact" }, new[] { "1", "seek 3 relative+exact" }, new[] { "2", "seek 10 relative+exact" }, new[] { "3", "seek 60 relative+exact" }, new[] { "4", "seek 300 relative+exact" }, new[] { "!", "seek -3 relative+exact" }, new[] { "@", "seek -10 relative+exact" }, new[] { "#", "seek -60 relative+exact" }, new[] { "$", "seek -300 relative+exact" }, new[] { "F11", "script-message cineadapt-fullscreen" }, new[] { "ESC", "script-message cineadapt-exit-fullscreen" }, new[] { "MBTN_LEFT_DBL", "script-message cineadapt-fullscreen" } };
                 foreach (string[] binding in bindings) {
@@ -379,7 +379,7 @@ namespace CineAdapt.Windows {
             });
         }
         internal static List<string> Options(PlaybackPlan plan, IntPtr window, bool headless, bool muted, double start) {
-            var args = new List<string> { "--no-config", "--load-scripts=no", "--scripts=", "--ytdl=no", "--osc=no", "--load-stats-overlay=no", "--load-osd-console=no", "--load-auto-profiles=no", "--load-select=no", "--load-positioning=no", "--input-default-bindings=no", "--input-conf=", "--input-terminal=no", "--input-vo-keyboard=no", "--input-media-keys=no", "--input-cursor=no", "--access-references=no", "--autoload-files=no", "--sub-auto=no", "--audio-file-auto=no", "--cover-art-auto=no", "--embeddedfonts=no", "--sub-ass=no", "--use-filedir-conf=no", "--save-position-on-quit=no", "--resume-playback=no", "--write-filename-in-watch-later-config=no", "--watch-later-options=", "--cookies=no", "--cache-on-disk=no", "--demuxer-max-bytes=" + ResourceBudget.CacheMiB + "MiB", "--demuxer-max-back-bytes=64MiB", "--demuxer-readahead-secs=20", "--demuxer-lavf-o=protocol_whitelist=pipe", "--demuxer-mkv-subtitle-preroll=yes", "--hwdec=auto-safe", "--vd-lavc-threads=0", "--video-sync=audio", "--interpolation=no", "--keep-open=yes", "--idle=yes", "--pause=yes", "--sid=no", "--ao=wasapi", "--audio-channels=auto", "--volume=100", "--volume-max=100", "--msg-level=all=warn", "--terminal=no" };
+            var args = new List<string> { "--no-config", "--load-scripts=no", "--scripts=", "--ytdl=no", "--osc=no", "--load-stats-overlay=no", "--load-osd-console=no", "--load-auto-profiles=no", "--load-select=no", "--load-positioning=no", "--input-default-bindings=no", "--input-conf=", "--input-terminal=no", "--input-vo-keyboard=no", "--input-media-keys=no", "--input-cursor=no", "--access-references=no", "--autoload-files=no", "--sub-auto=no", "--audio-file-auto=no", "--cover-art-auto=no", "--embeddedfonts=no", "--sub-ass=no", "--use-filedir-conf=no", "--save-position-on-quit=no", "--resume-playback=no", "--write-filename-in-watch-later-config=no", "--watch-later-options=", "--cookies=no", "--cache-on-disk=no", "--demuxer-max-bytes=" + ResourceBudget.CacheMiB + "MiB", "--demuxer-max-back-bytes=64MiB", "--demuxer-readahead-secs=20", "--demuxer-lavf-o=protocol_whitelist=pipe", "--demuxer-mkv-subtitle-preroll=yes", "--hwdec=auto-safe", "--vd-lavc-threads=0", "--video-sync=audio", "--interpolation=no", "--keep-open=yes", "--idle=yes", "--pause=yes", "--sid=no", "--ao=wasapi", "--audio-channels=auto", "--volume=100", "--volume-max=100", "--msg-level=all=warn,ao=info,ad=info,cplayer=info", "--terminal=no" };
             if (headless) {
                 args.Add("--vo=null");
                 args.Add("--ao=null");
@@ -572,6 +572,9 @@ namespace CineAdapt.Windows {
         public async Task SelectSubtitle(int? trackId) {
             await Set("sid", trackId.HasValue ? (object)trackId.Value : "no");
         }
+        // A seek into a cold, multi-gigabyte remux or a track switch that reopens an exclusive bitstream device can take
+        // longer than five seconds; the wait stays bounded so a real stall still surfaces as an error.
+        const int SeekDeadlineMilliseconds = 20000;
         public async Task Seek(double seconds, bool absolute) {
             if (Double.IsNaN(seconds) || Double.IsInfinity(seconds))
                 throw new ArgumentException("Invalid seek");
@@ -586,7 +589,7 @@ namespace CineAdapt.Windows {
             }
             await Request(new object[] { "seek", seconds, absolute ? "absolute+exact" : "relative+exact" }, 3000);
             var deadline = Stopwatch.StartNew();
-            while (!disposed && generation == seekGeneration && deadline.ElapsedMilliseconds < 5000) {
+            while (!disposed && generation == seekGeneration && deadline.ElapsedMilliseconds < SeekDeadlineMilliseconds) {
                 lock (gate) {
                     if (restarts > previous)
                         return;
@@ -594,7 +597,7 @@ namespace CineAdapt.Windows {
                 await Task.Delay(20);
             }
             if (!disposed && generation == seekGeneration)
-                throw new TimeoutException("The seek did not restart playback within five seconds.");
+                throw new TimeoutException("The seek did not restart playback within " + SeekDeadlineMilliseconds / 1000 + " seconds (cold reads of very large files and exclusive bitstream devices can be slow).");
         }
         public async Task SelectAudio(int trackId) {
             double position = Json.Number(Property("time-pos"), 0);
