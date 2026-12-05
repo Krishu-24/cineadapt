@@ -20,7 +20,7 @@ namespace CineAdapt.Windows {
                         var display = DisplayProfiler.Read(Screen.FromControl(window).DeviceName);
                         var plan = Optimizer.Decide(PictureMode.Automatic, SoundMode.Automatic, audio, display);
                         foreach (var movie in movies) {
-                            using (var backend = new PlaybackBackend()) {
+                            using (var backend = new MpvBackend()) {
                                 try {
                                     await backend.Open(movie.Path, plan, surface.Handle, false, true, 0);
                                     double duration = Json.Number(await backend.Get("duration"), 0);

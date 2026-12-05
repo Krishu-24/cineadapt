@@ -10,7 +10,7 @@ The previous text-heavy WinForms library and dropdown toolbar have been removed.
 
 ## Code boundaries
 
-The .NET solution mirrors the project's architecture boundaries: `Core` (pure optimizer and snapshots, no OS calls) → `Devices` (read-only profilers) and `Sandbox` (AppContainer, job, pipe, runtime lock) → `Playback` (mpv adapter, isolated video surface, container probe) → `App` (UI). Dependencies point one way; the UI client carries no test or tooling entry points, which live in `tests/CineAdapt.Checks`. See `Windows/README.md`.
+The .NET solution mirrors the project's architecture boundaries: `Core` (pure optimizer and snapshots, no OS calls) → `Devices` (read-only profilers) and `Sandbox` (AppContainer, job, pipe, runtime lock) → `Playback` (`MpvBackend`, isolated video surface, container probe) → `App` (UI). Dependencies point one way; the UI client carries no test or tooling entry points, which live in `tests/CineAdapt.Checks`. `IPlaybackBackend` (in `Core`) is the replaceable backend adapter from AGENTS.md: typed observed state (tracks, chapters, position, output formats), typed commands, and labelled raw readings for diagnostics. The UI, optimizer and diagnostics never see mpv property names or JSON; `Backends.Create()` is the single place that picks an implementation, and a different one (libmpv, native) needs its own isolation review. See `Windows/README.md`.
 
 ## Windows paths
 

@@ -34,16 +34,16 @@ The solution targets current-LTS .NET (10) and builds with a pinned, project-loc
 .\Windows\build.ps1 -Run
 ```
 
-`-Test` covers policy, library scans, malformed media, descriptor seeking, six-codec PCM, embedded subtitle/chapter selection, muted GPU playback, UI responsiveness and z-order with a frozen renderer, runtime-file locking and sandbox-grant cleanup (65 checks at the last run). The GPU checks briefly show small renderer windows; run them in a normal desktop session. It does **not** run IsolationProbe. Read `WindowsBuild/test-results.txt`. Short generated fixtures do not establish UHD throughput, a zero-drop multi-hour run, sample-exact audio or physical A/V sync. Startup drop counts varied between runs.
+`-Test` covers policy, library scans, malformed media, descriptor seeking, six-codec PCM, embedded subtitle/chapter selection, muted GPU playback, UI responsiveness and z-order with a frozen renderer, runtime-file locking and sandbox-grant cleanup (68 checks at the last run). The GPU checks briefly show small renderer windows; run them in a normal desktop session. It does **not** run IsolationProbe. Read `WindowsBuild/test-results.txt`. Short generated fixtures do not establish UHD throughput, a zero-drop multi-hour run, sample-exact audio or physical A/V sync. Startup drop counts varied between runs.
 
 ## Solution layout
 
 | Project | Role | Depends on |
 |---|---|---|
-| `src/CineAdapt.Core` | Pure decision logic and data: library, playback plan/optimizer, device snapshots, container evidence, JSON | nothing |
+| `src/CineAdapt.Core` | Pure decision logic and data: library, playback plan/optimizer, device snapshots, container evidence, JSON, the `IPlaybackBackend` contract, and source/diagnostics text built only from that contract | nothing |
 | `src/CineAdapt.Devices` | Read-only CoreAudio/DXGI profiling, change notifications, resource budget | Core |
 | `src/CineAdapt.Sandbox` | AppContainer launch, job limits, private pipe, runtime integrity | Core |
-| `src/CineAdapt.Playback` | mpv adapter, isolated video surface, bounded container probe | Core, Devices, Sandbox |
+| `src/CineAdapt.Playback` | `MpvBackend` (the only code that knows mpv property names, option strings and IPC JSON), isolated video surface, bounded container probe, backend factory | Core, Devices, Sandbox |
 | `src/CineAdapt.App` | WPF/WinForms client (`CineAdapt.exe`) | all of the above |
 | `tests/CineAdapt.Checks` | Development checks and tools (`CineAdapt.Checks.exe self-test \| isolation \| objects \| scale \| build-objects \| movies <folder>`) | all libraries |
 

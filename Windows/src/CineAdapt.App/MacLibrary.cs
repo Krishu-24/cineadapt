@@ -56,7 +56,7 @@ namespace CineAdapt.Windows {
     internal sealed class MacLibraryWindow : Window {
         Grid root; ListBox list; TextBox search; StackPanel details; TextBlock count,notice; List<LibraryEntry> entries=new List<LibraryEntry>();
         Movie selected,hovered,pinned,displayed; string folder; bool demo,closed,refreshing; int version;
-        PlaybackBackend inspector; SourcePresentation source; PlayerWindow player;
+        IPlaybackBackend inspector; SourcePresentation source; PlayerWindow player;
         AudioSnapshot audio=new AudioSnapshot(); DisplaySnapshot display=new DisplaySnapshot();DeviceNotifications notifications;volatile bool devicesDirty=true;DateTime lastDevices=DateTime.MinValue;
         DispatcherTimer hoverTimer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(220) },deviceTimer=new DispatcherTimer { Interval=TimeSpan.FromSeconds(1) };
         TextBlock pictureSource,pictureInfo,pictureProcessing,pictureProcessingInfo,pictureDevice,pictureDeviceInfo,soundSource,soundInfo,soundProcessing,soundProcessingInfo,soundDevice,soundDeviceInfo,pathCaption,inspectionNotice;
@@ -105,8 +105,8 @@ namespace CineAdapt.Windows {
         void ScheduleInspection() { hoverTimer.Stop();hoverTimer.Start(); }
         async Task Inspect() {
             Movie movie=target;if(movie==null||movie==displayed)return;displayed=movie;source=null;int current=++version;if(inspector!=null)inspector.Dispose();BuildDetails(movie);
-            if(demo) { source=new SourcePresentation { Picture="HEVC · 3840 × 2160 · 10-bit · "+(movie.Name.Contains("Dolby") ? "Dolby Vision P7" : "PQ"),Sound="Dolby TrueHD",SoundDetail="8 channels · 48 kHz",Tracks=new object[0],SourceDetails="Sample metadata for exploring the interface. No movie is loaded." };RefreshPath();return; }
-            var backend=new PlaybackBackend();inspector=backend;
+            if(demo) { source=new SourcePresentation { Picture="HEVC · 3840 × 2160 · 10-bit · "+(movie.Name.Contains("Dolby") ? "Dolby Vision P7" : "PQ"),Sound="Dolby TrueHD",SoundDetail="8 channels · 48 kHz",Tracks=new MediaTrack[0],SourceDetails="Sample metadata for exploring the interface. No movie is loaded." };RefreshPath();return; }
+            var backend=Backends.Create();inspector=backend;
             try { var opening=backend.Open(movie.Path,Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,audio),IntPtr.Zero,true,true,0);if(await Task.WhenAny(opening,Task.Delay(20000))!=opening)throw new TimeoutException("Container inspection exceeded its time limit.");await opening;if(closed||current!=version)return;source=SourcePresentation.From(backend);RefreshPath();BuildSourceDetails(movie);BuildFormatLookup(); }
             catch(Exception ex) { if(!closed&&current==version)inspectionNotice.Text=ex.Message; }
             finally { backend.Dispose(); }

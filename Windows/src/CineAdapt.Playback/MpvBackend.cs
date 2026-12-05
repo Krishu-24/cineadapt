@@ -14,7 +14,9 @@ using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
 namespace CineAdapt.Windows {
-    internal sealed class PlaybackBackend : IDisposable {
+    // The external-mpv implementation of IPlaybackBackend. mpv property names, option strings and JSON
+    // stay inside this class; callers see the typed contract in CineAdapt.Core.
+    internal sealed class MpvBackend : IPlaybackBackend {
         SandboxedProcess process;
         NamedPipeClientStream client;
         StreamWriter writer;
@@ -23,27 +25,84 @@ namespace CineAdapt.Windows {
         readonly Dictionary<int,TaskCompletionSource<object>> pending=new Dictionary<int,TaskCompletionSource<object>>();
         readonly Dictionary<string,object> properties=new Dictionary<string,object>();
         int nextId,restarts,seekGeneration; volatile bool disposed,loaded;
-        internal int Rebuffers; internal double LastSeekMilliseconds;
+        int rebuffers; double lastSeekMilliseconds;
+        public int Rebuffers { get { lock(gate) return rebuffers; } }
+        public double LastSeekMilliseconds { get { lock(gate) return lastSeekMilliseconds; } }
         Stopwatch seekClock; bool seenPlaying, lastBuffer;
         string failure;
-        internal ContainerEvidence Container { get; private set; }
+        public ContainerEvidence Container { get; private set; }
         double availableEnd,seekDelta;
-        internal double AvailableSeekLimit { get { lock(gate) { double duration=Json.Number(Property("duration"),0);return Container!=null&&Container.Incomplete ? Math.Max(0,Math.Min(duration,Math.Max(availableEnd,Container.IndexedSeconds-Math.Max(0,Json.Number(Property("demuxer-start-time"),0))))-.05) : duration; } } }
-        internal double ConsumeSeekDelta() { lock(gate) { double value=seekDelta;seekDelta=0;return value; } }
-        VideoSurface surface; string uiAction;
-        internal string ConsumeUiAction() { lock(gate) { string result=uiAction; uiAction=null; return result; } }
+        public double AvailableSeekLimit { get { lock(gate) { double duration=Json.Number(Property("duration"),0);return Container!=null&&Container.Incomplete ? Math.Max(0,Math.Min(duration,Math.Max(availableEnd,Container.IndexedSeconds-Math.Max(0,Json.Number(Property("demuxer-start-time"),0))))-.05) : duration; } } }
+        public double ConsumeSeekDelta() { lock(gate) { double value=seekDelta;seekDelta=0;return value; } }
+        VideoSurface surface; PlayerAction uiAction;
+        public PlayerAction ConsumeUiAction() { lock(gate) { var result=uiAction; uiAction=PlayerAction.None; return result; } }
         // Publishes where the isolated video window belongs; never blocks on the helper.
-        internal void PlaceVideo(System.Drawing.Rectangle screenBounds,bool visible,bool raiseToTop) { var current=surface; if(current!=null) current.Place(screenBounds,visible,raiseToTop); }
-        internal bool VideoAbove(IntPtr window) { var current=surface; return current==null||current.IsAbove(window); }
+        public void PlaceVideo(System.Drawing.Rectangle screenBounds,bool visible,bool raiseToTop) { var current=surface; if(current!=null) current.Place(screenBounds,visible,raiseToTop); }
+        public bool VideoAbove(IntPtr window) { var current=surface; return current==null||current.IsAbove(window); }
         readonly StringBuilder logTail=new StringBuilder();
         internal string HelperLog { get { lock(gate) return logTail.ToString(); } }
         internal bool Ended { get { return process != null && process.HasExited; } }
         // Check hook: freezes every helper thread so UI isolation can be measured.
         internal void SuspendForCheck() { if(process!=null) process.Suspend(); }
-        internal string Failure { get { lock(gate) return failure; } }
+        public string Failure { get { lock(gate) return failure; } }
         internal object Property(string key) { lock(gate) { object value; return properties.TryGetValue(key,out value) ? value : null; } }
         internal Dictionary<string,object> Snapshot() { lock(gate) return new Dictionary<string,object>(properties); }
-        internal async Task Open(string path,PlaybackPlan plan,IntPtr window,bool headless,bool muted,double start,double endAt=0,bool rawTrueHdReference=false) {
+        // ---- Typed view of the observed mpv properties (the IPlaybackBackend contract) ----
+        double? Real(string key) { object value=Property(key); if(value==null) return null; double number=Json.Number(value,Double.NaN); return Double.IsNaN(number) ? (double?)null : number; }
+        bool Flag(string key) { return Object.Equals(Property(key),true); }
+        static int? Identifier(object value) { if(value is int) return (int)value; if(value is long&&(long)value>=Int32.MinValue&&(long)value<=Int32.MaxValue) return (int)(long)value; return null; }
+        static string Label(object value) { return value==null ? null : Json.Text(value); }
+        public double? Position { get { return Real("time-pos"); } }
+        public double? Duration { get { return Real("duration"); } }
+        public bool Paused { get { return Flag("pause"); } }
+        public bool EndReached { get { return Flag("eof-reached"); } }
+        public bool Seekable { get { return Flag("seekable"); } }
+        public int? AudioTrackId { get { return Identifier(Property("aid")); } }
+        public int? SubtitleTrackId { get { return Identifier(Property("sid")); } }
+        public string HardwareDecoder { get { return Label(Property("hwdec-current")); } }
+        public double? ContainerFps { get { return Real("container-fps"); } }
+        public double? FramesDropped { get { return Real("frame-drop-count"); } }
+        public double? AvSyncSeconds { get { return Real("avsync"); } }
+        object trackSource, chapterSource; IReadOnlyList<MediaTrack> trackView=new MediaTrack[0]; IReadOnlyList<Chapter> chapterView=new Chapter[0];
+        // Parsed once per backend update: the property object is replaced, never mutated.
+        public IReadOnlyList<MediaTrack> Tracks { get { lock(gate) { object raw; properties.TryGetValue("track-list",out raw); if(!Object.ReferenceEquals(raw,trackSource)) { trackSource=raw; trackView=ParseTracks(raw); } return trackView; } } }
+        public IReadOnlyList<Chapter> Chapters { get { lock(gate) { object raw; properties.TryGetValue("chapter-list",out raw); if(!Object.ReferenceEquals(raw,chapterSource)) { chapterSource=raw; chapterView=ParseChapters(raw); } return chapterView; } } }
+        static IReadOnlyList<MediaTrack> ParseTracks(object raw) {
+            var list=new List<MediaTrack>();
+            foreach(object item in Json.Array(raw)) {
+                if(list.Count>=512) break;
+                int? id=Identifier(Json.Get(item,"id")); if(id==null) continue;
+                string type=Json.Text(Json.Get(item,"type"));
+                list.Add(new MediaTrack { Id=id.Value,Kind=type=="video" ? TrackKind.Video : type=="audio" ? TrackKind.Audio : type=="sub" ? TrackKind.Subtitle : TrackKind.Other,
+                    Codec=Label(Json.Get(item,"codec")),Profile=Label(Json.Get(item,"codec-profile")),Language=Label(Json.Get(item,"lang")),Title=Label(Json.Get(item,"title")),
+                    Width=Json.Number(Json.Get(item,"demux-w"),0),Height=Json.Number(Json.Get(item,"demux-h"),0),FramesPerSecond=Json.Number(Json.Get(item,"demux-fps"),0),
+                    Channels=(int)Json.Number(Json.Get(item,"demux-channel-count"),0),SampleRate=Json.Number(Json.Get(item,"demux-samplerate"),0) });
+            }
+            return list;
+        }
+        static IReadOnlyList<Chapter> ParseChapters(object raw) {
+            var list=new List<Chapter>();
+            foreach(object item in Json.Array(raw)) {
+                if(list.Count>=1024) break;
+                double time=Json.Number(Json.Get(item,"time"),-1); if(time<0) continue;
+                list.Add(new Chapter { Time=time,Title=Label(Json.Get(item,"title")) });
+            }
+            return list;
+        }
+        static VideoFormat ReadVideo(object parameters) {
+            if(parameters==null) return null;
+            return new VideoFormat { Primaries=Label(Json.Get(parameters,"primaries")),Gamma=Label(Json.Get(parameters,"gamma")),Levels=Label(Json.Get(parameters,"colorlevels")),PixelFormat=Label(Json.Get(parameters,"hw-pixelformat")??Json.Get(parameters,"pixelformat")) };
+        }
+        public VideoFormat SourceVideo { get { return ReadVideo(Property("video-params")); } }
+        public VideoFormat VideoTarget { get { return ReadVideo(Property("video-target-params")); } }
+        public AudioFormat AudioOutput { get { object output=Property("audio-out-params"); return output==null ? null : new AudioFormat { Channels=Label(Json.Get(output,"channels")),Format=Label(Json.Get(output,"format")),SampleRate=Json.Number(Json.Get(output,"samplerate"),0) }; } }
+        static readonly string[] reportedProperties={"hwdec-current","current-vo","current-ao","video-dec-params","video-out-params","video-target-params","audio-codec-name","audio-params","audio-out-params","audio-device","container-fps","estimated-vf-fps","display-fps","avsync","frame-drop-count","decoder-frame-drop-count","mistimed-frame-count","vo-delayed-frame-count","seekable","demuxer-cache-state"};
+        public IReadOnlyList<KeyValuePair<string,string>> Observations() { var list=new List<KeyValuePair<string,string>>(); foreach(string key in reportedProperties) list.Add(new KeyValuePair<string,string>(key,Json.Write(Property(key)))); return list; }
+
+        public Task Open(string path,PlaybackPlan plan,IntPtr window,bool headless,bool muted,double start,double endAt=0) { return OpenCore(path,plan,window,headless,muted,start,endAt,false); }
+        // Development check only: demux a raw TrueHD elementary stream.
+        internal Task OpenRawTrueHdReference(string path,PlaybackPlan plan) { return OpenCore(path,plan,IntPtr.Zero,true,true,0,0,true); }
+        async Task OpenCore(string path,PlaybackPlan plan,IntPtr window,bool headless,bool muted,double start,double endAt,bool rawTrueHdReference) {
             string executable=await Task.Run(()=>Runtime.Verify("mpv.exe"));
             if(disposed) throw new OperationCanceledException();
             string pipe="cineadapt-"+Guid.NewGuid().ToString("N");
@@ -142,15 +201,15 @@ namespace CineAdapt.Windows {
                 if(evt=="log-message" && logTail.Length<65536) { string text=Json.Text(Json.Get(message,"text")); logTail.Append(text.Substring(0,Math.Min(text.Length,65536-logTail.Length))); }
                 if(evt=="file-loaded") loaded=true;
                 if(evt=="playback-restart") restarts++;
-                if(evt=="client-message") { object[] args=Json.Array(Json.Get(message,"args")); if(args.Length==1) { string command=Json.Text(args[0]); if(command=="cineadapt-fullscreen"||command=="cineadapt-exit-fullscreen") uiAction=command; } }
+                if(evt=="client-message") { object[] args=Json.Array(Json.Get(message,"args")); if(args.Length==1) { string command=Json.Text(args[0]); if(command=="cineadapt-fullscreen") uiAction=PlayerAction.EnterFullscreen; else if(command=="cineadapt-exit-fullscreen") uiAction=PlayerAction.ExitFullscreen; } }
                 if(evt=="client-message") { object[] args=Json.Array(Json.Get(message,"args"));if(args.Length==2&&Json.Text(args[0])=="cineadapt-seek") { double value; if(Double.TryParse(Json.Text(args[1]),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out value)&&new[]{3.0,10,60,300,-3,-10,-60,-300}.Contains(value))seekDelta=Math.Max(-3600,Math.Min(3600,seekDelta+value)); } }
                 if(evt=="property-change") {
                     string name=Json.Text(Json.Get(message,"name")); object value=Json.Get(message,"data");
                     properties[name]=value;
                     if(name=="demuxer-cache-state")availableEnd=Math.Max(availableEnd,Json.Number(Json.Get(value,"cache-end"),0));
                     if(name=="time-pos" && Json.Number(value,0)>0.1) seenPlaying=true;
-                    if(name=="paused-for-cache") { bool buffering=value is bool && (bool)value; if(buffering && !lastBuffer && seenPlaying) Rebuffers++; lastBuffer=buffering; }
-                    if(name=="seeking" && value is bool && !(bool)value && seekClock!=null) { LastSeekMilliseconds=seekClock.Elapsed.TotalMilliseconds; seekClock=null; }
+                    if(name=="paused-for-cache") { bool buffering=value is bool && (bool)value; if(buffering && !lastBuffer && seenPlaying) rebuffers++; lastBuffer=buffering; }
+                    if(name=="seeking" && value is bool && !(bool)value && seekClock!=null) { lastSeekMilliseconds=seekClock.Elapsed.TotalMilliseconds; seekClock=null; }
                 }
                 if(evt=="end-file" && Json.Text(Json.Get(message,"reason"))=="error") failure="The decoder or output rejected playback. Try channel PCM or SDR, then Retry.";
             }
@@ -176,27 +235,28 @@ namespace CineAdapt.Windows {
         }
         internal Task<object> Set(string property,object value) { return Request(new object[]{"set_property",property,value},3000); }
         internal async Task<object> Get(string property) { object value=await Request(new object[]{"get_property",property},3000); lock(gate) properties[property]=value; return value; }
-        internal Task<object> TogglePause() { return Request(new object[]{"cycle","pause"},3000); }
-        internal async Task<object> Seek(double seconds,bool absolute) {
+        public async Task TogglePause() { await Request(new object[]{"cycle","pause"},3000); }
+        public async Task SetPaused(bool paused) { await Set("pause",paused); }
+        public async Task SetCacheLimitMiB(int mebibytes) { if(mebibytes<=0||mebibytes>65536) throw new ArgumentOutOfRangeException("mebibytes"); await Set("demuxer-max-bytes",(long)mebibytes*1024*1024); }
+        public async Task SelectSubtitle(int? trackId) { await Set("sid",trackId.HasValue ? (object)trackId.Value : "no"); }
+        public async Task Seek(double seconds,bool absolute) {
             if(Double.IsNaN(seconds)||Double.IsInfinity(seconds)) throw new ArgumentException("Invalid seek");
             if(Container!=null&&Container.Incomplete) { seconds=Math.Max(0,Math.Min(AvailableSeekLimit,absolute ? seconds : Json.Number(Property("time-pos"),0)+seconds));absolute=true; }
             int previous,generation=Interlocked.Increment(ref seekGeneration);
             lock(gate) { seekClock=Stopwatch.StartNew(); previous=restarts; }
-            object result=await Request(new object[]{"seek",seconds,absolute ? "absolute+exact" : "relative+exact"},3000);
+            await Request(new object[]{"seek",seconds,absolute ? "absolute+exact" : "relative+exact"},3000);
             var deadline=Stopwatch.StartNew();
-            while(!disposed&&generation==seekGeneration&&deadline.ElapsedMilliseconds<5000) { lock(gate) { if(restarts>previous) return result; } await Task.Delay(20); }
+            while(!disposed&&generation==seekGeneration&&deadline.ElapsedMilliseconds<5000) { lock(gate) { if(restarts>previous) return; } await Task.Delay(20); }
             if(!disposed&&generation==seekGeneration) throw new TimeoutException("The seek did not restart playback within five seconds.");
-            return result;
         }
-        internal async Task<object> SelectAudio(object id) {
-            if(!(id is int)) throw new ArgumentException("Invalid audio track identifier.");
+        public async Task SelectAudio(int trackId) {
             double position=Json.Number(Property("time-pos"),0);
             bool wasPaused=Object.Equals(Property("pause"),true);
-            await Set("pause",true); object result=await Set("aid",id);
+            await Set("pause",true); await Set("aid",trackId);
             await Seek(position,true); await Set("pause",wasPaused);
             var deadline=Stopwatch.StartNew();
             while(deadline.ElapsedMilliseconds<3000) {
-                try { if(await Get("audio-params")!=null) return result; } catch(IOException) { }
+                try { if(await Get("audio-params")!=null) return; } catch(IOException) { }
                 await Task.Delay(50);
             }
             throw new IOException("The selected audio track did not initialize. Select another track or Retry.");

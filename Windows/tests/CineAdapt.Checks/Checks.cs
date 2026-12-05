@@ -31,7 +31,7 @@ namespace CineAdapt.Windows {
             Assert((file.Attributes&FileAttributes.SparseFile)!=0,"Windows reports the generated file is sparse");
             uint high;uint low=GetCompressedFileSize(path,out high);ulong allocated=((ulong)high<<32)|low;
             Assert(allocated<64UL*1024*1024,"sparse fixture uses less than 64 MiB on disk");report.AppendLine("Allocated bytes: "+allocated);
-            using(var backend=new PlaybackBackend()) {
+            using(var backend=new MpvBackend()) {
                 try {
                     await backend.Open(path,Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0);
                     Assert(Json.Number(backend.Property("duration"),0)>=12599,"three-and-a-half-hour source timeline is retained");
@@ -60,7 +60,7 @@ namespace CineAdapt.Windows {
                         if(valid) Assert(Json.Number(Json.Get(Json.Read(json),"frames"),0)>0,name+" returned decoded object-presentation samples");
                     }
                     if(valid) {
-                        using(var backend=new PlaybackBackend()) {
+                        using(var backend=new MpvBackend()) {
                             ObjectBed(backend,source,name).GetAwaiter().GetResult();
                         }
                     }
@@ -68,8 +68,8 @@ namespace CineAdapt.Windows {
             } catch(Exception ex) { report.AppendLine(ex.ToString()); code=1; }
             File.WriteAllText(Path.Combine(Runtime.Root,"object-checks.txt"),report.ToString()); return code;
         }
-        static async Task ObjectBed(PlaybackBackend backend,string source,string name) {
-            try { await backend.Open(source,Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0,0,true); }
+        static async Task ObjectBed(MpvBackend backend,string source,string name) {
+            try { await backend.OpenRawTrueHdReference(source,Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot())); }
             catch { report.AppendLine("Raw reference warnings: "+backend.HelperLog);throw; }
             object parameters=await backend.Get("audio-params");
             Assert(Json.Number(Json.Get(parameters,"channel-count"),0)>0,name+" also decodes through the Windows channel-PCM fallback");
@@ -77,8 +77,8 @@ namespace CineAdapt.Windows {
             report.AppendLine("Detected source tracks: "+Json.Write(backend.Property("track-list")));
         }
         static void Unit() {
-            Assert(SourcePresentation.SourceCodec(new Dictionary<string,object>{{"codec","truehd"}})=="Dolby TrueHD","TrueHD alone does not imply source Atmos");
-            Assert(SourcePresentation.SourceCodec(new Dictionary<string,object>{{"codec","truehd"},{"codec-profile","Dolby TrueHD + Dolby Atmos"}})=="Dolby TrueHD + Dolby Atmos","explicit decoder Atmos profile is retained as source evidence");
+            Assert(SourcePresentation.SourceCodec(new MediaTrack{Codec="truehd"})=="Dolby TrueHD","TrueHD alone does not imply source Atmos");
+            Assert(SourcePresentation.SourceCodec(new MediaTrack{Codec="truehd",Profile="Dolby TrueHD + Dolby Atmos"})=="Dolby TrueHD + Dolby Atmos","explicit decoder Atmos profile is retained as source evidence");
             using(var notifications=new DeviceNotifications(delegate {})) { Assert(notifications.Available,"Windows endpoint notifications register and release");var concurrent=Task.Run(()=>AudioProfiler.Read()).GetAwaiter().GetResult();report.AppendLine("Concurrent CoreAudio: "+concurrent.Summary);Assert(concurrent.Error==null,"device profiling works while endpoint notifications are registered"); }
             var workerAudio=Task.Run(()=>AudioProfiler.Read()).GetAwaiter().GetResult();report.AppendLine("Background CoreAudio: "+workerAudio.Summary);Assert(workerAudio.Error==null&&workerAudio.Id!=null,"background device profiling returns a measured endpoint");
             report.AppendLine("Spatial API: "+AudioProfiler.Read().SpatialSummary);report.AppendLine("Resource API: "+ResourceBudget.Summary);
@@ -96,7 +96,7 @@ namespace CineAdapt.Windows {
             Assert(Optimizer.Decide(PictureMode.Automatic,SoundMode.Automatic,hdmi).BitstreamCodecs.SequenceEqual(new[]{"truehd","dts-hd"}),"measured HDMI formats generate a bitstream request");
             Assert(Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,hdmi).BitstreamCodecs.Length==0,"session PCM override wins");
             Assert(!Optimizer.Decide(PictureMode.Automatic,SoundMode.Automatic,hdmi).Verified,"advertised route never marks playback verified");
-            var options=PlaybackBackend.Options(Optimizer.Decide(PictureMode.Sdr,SoundMode.Pcm,speakers),IntPtr.Zero,true,true,0);
+            var options=MpvBackend.Options(Optimizer.Decide(PictureMode.Sdr,SoundMode.Pcm,speakers),IntPtr.Zero,true,true,0);
             Assert(options.Contains("--no-config")&&options.Contains("--load-scripts=no")&&options.Contains("--access-references=no")&&options.Contains("--embeddedfonts=no"),"isolated backend options disable config, scripts, references and embedded fonts");
             string folder=Path.Combine(Runtime.Root,"library-check-"+Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
             try { File.WriteAllText(Path.Combine(folder,"B.MKV"),"fixture"); File.WriteAllText(Path.Combine(folder,"a.mkv"),"fixture"); File.WriteAllText(Path.Combine(folder,"other.txt"),"fixture"); Directory.CreateDirectory(Path.Combine(folder,"sub")); File.WriteAllText(Path.Combine(folder,"sub","nested.mkv"),"fixture"); var found=Library.Scan(folder); Assert(found.Count==2&&found[0].Name=="a","library scans top-level mixed-case MKVs only"); }
@@ -106,7 +106,7 @@ namespace CineAdapt.Windows {
         }
         static async Task Integration() {
             string fixture=Path.Combine(Runtime.Root,"silent-check.wav"); WriteWave(fixture);
-            using(var backend=new PlaybackBackend()) {
+            using(var backend=new MpvBackend()) {
                 try {
                     await backend.Open(fixture,Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0);
                     Assert(Json.Array(backend.Property("track-list")).Length==1,"AppContainer mpv reads only the inherited selected-file handle");
@@ -119,7 +119,7 @@ namespace CineAdapt.Windows {
                     report.AppendLine("Observed audio: "+Json.Write(backend.Property("audio-params")));
                 } catch { report.AppendLine("Helper log: "+backend.HelperLog); throw; }
             }
-            using(var backend=new PlaybackBackend()) {
+            using(var backend=new MpvBackend()) {
                 string invalid=Path.Combine(Runtime.Root,"invalid-check.mkv"); File.WriteAllText(invalid,"Not a media container"); bool failed=false;
                 try { await backend.Open(invalid,Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0); } catch { failed=true; }
                 Assert(failed,"malformed media fails outside UI process");
@@ -130,7 +130,7 @@ namespace CineAdapt.Windows {
             byte[] original=File.ReadAllBytes(intact);File.WriteAllBytes(partial,original.Take(original.Length/2).ToArray());
             using(var input=SandboxedProcess.OpenMedia(intact)) { var evidence=await ContainerProbe.Read(input,()=>false);Assert(evidence.SegmentSizeKnown&&!evidence.Incomplete,"intact MKV segment fits its file without claiming all frames valid"); }
             using(var input=SandboxedProcess.OpenMedia(partial)) { var evidence=await ContainerProbe.Read(input,()=>false);Assert(evidence.Incomplete,"truncated MKV is detected by its declared segment boundary"); }
-            using(var backend=new PlaybackBackend()) {
+            using(var backend=new MpvBackend()) {
                 await backend.Open(partial,Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0);
                 await Task.Delay(300);await backend.Get("demuxer-cache-state");
                 Assert(backend.Container.Incomplete,"playback retains isolated incomplete-file evidence");
@@ -157,14 +157,18 @@ namespace CineAdapt.Windows {
         static async Task Codecs() {
             string fixture=Path.Combine(Runtime.Root,"fixtures","codecs.mkv");
             if(!File.Exists(fixture)) throw new Exception("Generate the Windows fixtures before running full checks.");
-            using(var backend=new PlaybackBackend()) {
+            using(var backend=new MpvBackend()) {
                 try {
                     await backend.Open(fixture,Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0);
                     object[] tracks=Json.Array(backend.Property("track-list")); var audio=tracks.Where(track=>Json.Text(Json.Get(track,"type"))=="audio").ToArray();
                     Assert(audio.Length==6,"fixture exposes six independently selectable audio codecs");
                     Assert(Json.Array(backend.Property("chapter-list")).Length==2,"embedded chapters detected");
+                    IPlaybackBackend contract=backend;
+                    Assert(contract.Tracks.Count(t=>t.Kind==TrackKind.Audio)==6&&contract.Tracks.Count(t=>t.Kind==TrackKind.Video)==1&&contract.Tracks.Count(t=>t.Kind==TrackKind.Subtitle)==1,"typed backend contract reports the fixture's tracks without backend property names");
+                    Assert(contract.Chapters.Count==2&&contract.Chapters[1].Time>contract.Chapters[0].Time&&(contract.Duration??0)>7&&contract.Seekable,"typed backend contract reports chapters, duration and seekability");
+                    Assert(contract.Container!=null&&contract.Observations().Count>0&&SourcePresentation.From(contract).HeaderFormats.Length==6,"presentation and diagnostics are built from the contract alone");
                     foreach(object track in audio) {
-                        await backend.Seek(1,true); await backend.SelectAudio(Json.Get(track,"id")); await backend.Set("pause",false);
+                        await backend.Seek(1,true); await backend.SelectAudio((int)Json.Get(track,"id")); await backend.Set("pause",false);
                         var wait=Stopwatch.StartNew(); while(Json.Number(Json.Get(backend.Property("audio-params"),"channel-count"),0)!=6 && wait.ElapsedMilliseconds<3000) await Task.Delay(50);
                         await Task.Delay(250); await backend.Set("pause",true);
                         await backend.Get("audio-params");
@@ -187,13 +191,13 @@ namespace CineAdapt.Windows {
             var complete=new TaskCompletionSource<bool>();
             var thread=new Thread(delegate() {
                 var form=new Form { Text="CineAdapt muted renderer check",Size=new Size(720,480),Opacity=0,ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new Point(0,0) };
-                var panel=new Panel { Dock=DockStyle.Fill }; form.Controls.Add(panel); PlaybackBackend active=null;
+                var panel=new Panel { Dock=DockStyle.Fill }; form.Controls.Add(panel); MpvBackend active=null;
                 form.FormClosed+=delegate { if(active!=null) active.Dispose(); };
                 form.Shown+=async delegate {
                     try {
                         var audio=AudioProfiler.Read(); var display=DisplayProfiler.Read(Screen.FromControl(form).DeviceName);
                         foreach(string name in new[]{"codecs.mkv","hdr10.mkv"}) {
-                            using(var backend=new PlaybackBackend()) {
+                            using(var backend=new MpvBackend()) {
                                 active=backend;
                                 try {
                                     await backend.Open(Path.Combine(Runtime.Root,"fixtures",name),Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,audio,display),panel.Handle,false,true,0);
@@ -223,12 +227,12 @@ namespace CineAdapt.Windows {
             var complete=new TaskCompletionSource<bool>();
             var thread=new Thread(delegate() {
                 var form=new Form { Text="CineAdapt hung-helper check",Size=new Size(720,480),Opacity=0,ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new Point(0,0) };
-                var panel=new Panel { Dock=DockStyle.Fill }; form.Controls.Add(panel); PlaybackBackend active=null;
+                var panel=new Panel { Dock=DockStyle.Fill }; form.Controls.Add(panel); MpvBackend active=null;
                 form.FormClosed+=delegate { if(active!=null) active.Dispose(); };
                 form.Shown+=async delegate {
                     try {
                         var audio=AudioProfiler.Read(); var display=DisplayProfiler.Read(Screen.FromControl(form).DeviceName);
-                        using(var backend=new PlaybackBackend()) {
+                        using(var backend=new MpvBackend()) {
                             active=backend;
                             try {
                                 await backend.Open(Path.Combine(Runtime.Root,"fixtures","hdr10.mkv"),Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,audio,display),panel.Handle,false,true,0);
@@ -267,10 +271,10 @@ namespace CineAdapt.Windows {
             bool deleteBlocked=false; try { File.Move(mpv,mpv+".swap"); File.Move(mpv+".swap",mpv); } catch(IOException) { deleteBlocked=true; }
             Assert(deleteBlocked,"a verified executable cannot be renamed or replaced after verification");
             Assert(SandboxedProcess.HasGrants(Runtime.Root),"helper launches granted the AppContainer read access to the runtime");
-            using(var backend=new PlaybackBackend()) { backend.Open(Path.Combine(Runtime.Root,"silent-check.wav"),Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0).GetAwaiter().GetResult(); }
+            using(var backend=new MpvBackend()) { backend.Open(Path.Combine(Runtime.Root,"silent-check.wav"),Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0).GetAwaiter().GetResult(); }
             int changed=SandboxedProcess.RevokeGrants(Runtime.Root);report.AppendLine("Directories revoked: "+changed);
             Assert(changed>0&&!SandboxedProcess.HasGrants(Runtime.Root),"cleanup removes every AppContainer grant from the runtime directories");
-            using(var backend=new PlaybackBackend()) { backend.Open(Path.Combine(Runtime.Root,"silent-check.wav"),Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0).GetAwaiter().GetResult();
+            using(var backend=new MpvBackend()) { backend.Open(Path.Combine(Runtime.Root,"silent-check.wav"),Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0).GetAwaiter().GetResult();
                 Assert(Json.Array(backend.Property("track-list")).Length==1,"playback re-establishes its sandbox grants after a cleanup"); }
             return Task.FromResult(true);
         }
