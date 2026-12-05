@@ -8,6 +8,6 @@ $ffmpeg = Join-Path $out 'runtime\ffmpeg.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Scale base generation failed' }
 python "$root\scripts\stream-scale-fixture.py" "$fixtures\scale-base.mkv" "$fixtures\scale-sparse.mkv"
 if ($LASTEXITCODE -ne 0) { throw 'Sparse scale generation failed' }
-$check = Start-Process -FilePath "$out\CineAdapt.exe" -ArgumentList '--check-scale' -WindowStyle Hidden -PassThru -Wait
+$check = Start-Process -FilePath "$out\CineAdapt.Checks.exe" -ArgumentList 'scale' -WindowStyle Hidden -PassThru -Wait
 Get-Content "$out\scale-checks.txt"
 if ($check.ExitCode -ne 0) { throw 'Windows scale checks failed' }

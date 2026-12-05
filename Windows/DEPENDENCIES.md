@@ -16,7 +16,9 @@ The four build scripts in anyhow, proc-macro2, quote and thiserror contain compi
 
 ## Playback runtime
 
-The Windows shell targets installed .NET Framework 4.8 and uses the installed Visual Studio C# compiler. There are no NuGet dependencies. Build outputs and downloaded tools stay in ignored `WindowsBuild/`.
+The Windows shell targets .NET 10 (LTS). `setup-dotnet.ps1 -Approved` downloads the pinned SDK 10.0.404 zip (`dotnet-sdk-10.0.404-win-x64.zip`) from Microsoft's build CDN, verifies it against the SHA-512 published in Microsoft's [release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json) (the digest is pinned in the script), rejects unsafe archive members and extracts it into ignored `WindowsBuild/dotnet`. It runs no installer and changes no PATH, registry or system setting; delete `WindowsBuild/dotnet` to remove it. The built executables locate that runtime through an app-relative apphost. There are no NuGet packages (`nuget.config` clears all package sources). The native probes still use the installed Visual Studio C++ tools. Build outputs and downloaded tools stay in ignored `WindowsBuild/`.
+
+A release build would instead bundle the runtime (self-contained publish) or require the installed .NET Desktop Runtime; that decision belongs to packaging and is not made here.
 
 The user approved project-local mpv and FFmpeg downloads on 5 December 2026. `setup-runtime.ps1 -Approved` pins the following archives from the build provider linked by [mpv's installation page](https://mpv.io/installation/). These are third-party builds, not Microsoft or CineAdapt certified binaries.
 

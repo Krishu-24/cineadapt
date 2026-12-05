@@ -1,18 +1,15 @@
 param([switch]$Test, [switch]$IsolationCheck, [switch]$Run)
+# Builds the .NET solution with the pinned project-local SDK (setup-dotnet.ps1), then the two
+# first-party native probes with MSVC. Output goes to WindowsBuild\.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root 'WindowsBuild'
 New-Item -ItemType Directory -Force $out | Out-Null
-$compiler = 'C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\Roslyn\csc.exe'
-if (!(Test-Path $compiler)) { $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" }
-$framework = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-$references = @('System.dll','System.Core.dll','System.Windows.Forms.dll','System.Drawing.dll','System.Web.Extensions.dll','System.Management.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
-$references += @('PresentationFramework.dll','PresentationCore.dll','WindowsBase.dll','WindowsFormsIntegration.dll') | ForEach-Object { '/reference:' + (Join-Path "$framework\WPF" $_) }
-$references += '/reference:' + (Join-Path $framework 'System.Xaml.dll')
-$sources = @(Get-ChildItem $PSScriptRoot -Filter '*.cs' | ForEach-Object FullName)
-$resources = @(Get-ChildItem $PSScriptRoot -Filter '*.xaml' | ForEach-Object { '/resource:' + $_.FullName + ',CineAdapt.' + $_.Name })
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /langversion:5 "/win32manifest:$PSScriptRoot\app.manifest" "/out:$out\CineAdapt.exe" @references @resources @sources
+. "$PSScriptRoot\dotnet.ps1"
+& $dotnet build "$PSScriptRoot\CineAdapt.Windows.slnx" -c Release --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'Windows compilation failed' }
+# Run the built executables the way a user would: their apphost must find the pinned runtime by itself.
+Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
 & "$PSScriptRoot\build-container-probe.ps1"
 if ($IsolationCheck) {
     $vs = 'C:\Program Files\Microsoft Visual Studio\18\Community'
@@ -28,10 +25,10 @@ if ($IsolationCheck) {
 }
 if ($Test -or $IsolationCheck) {
     if (Test-Path "$out\test-results.txt") { Remove-Item -LiteralPath "$out\test-results.txt" }
-    $checkArgument = if ($IsolationCheck) { '--check-isolation' } else { '--self-test' }
-    $process = Start-Process -FilePath "$out\CineAdapt.exe" -ArgumentList $checkArgument -WindowStyle Hidden -PassThru -Wait
+    $checkArgument = if ($IsolationCheck) { 'isolation' } else { 'self-test' }
+    $process = Start-Process -FilePath "$out\CineAdapt.Checks.exe" -ArgumentList $checkArgument -WindowStyle Hidden -PassThru -Wait
     Write-Output ('Check process exit code: ' + $process.ExitCode)
-    if (Test-Path "$out\test-results.txt") { Get-Content "$out\test-results.txt" }
+    if (Test-Path "$out\test-results.txt") { Get-Content "$out\test-results.txt" -Encoding UTF8 }
     if ($process.ExitCode -ne 0) { throw 'Windows checks failed' }
 }
 if ($Run) { Start-Process -FilePath "$out\CineAdapt.exe" }

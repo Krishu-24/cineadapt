@@ -128,8 +128,8 @@ namespace CineAdapt.Windows {
         static async Task Incomplete() {
             string intact=Path.Combine(Runtime.Root,"fixtures","codecs.mkv"),partial=Path.Combine(Runtime.Root,"fixtures","partial-check.mkv");
             byte[] original=File.ReadAllBytes(intact);File.WriteAllBytes(partial,original.Take(original.Length/2).ToArray());
-            using(var input=SandboxedProcess.OpenMedia(intact)) { var evidence=await ContainerEvidence.Read(input,()=>false);Assert(evidence.SegmentSizeKnown&&!evidence.Incomplete,"intact MKV segment fits its file without claiming all frames valid"); }
-            using(var input=SandboxedProcess.OpenMedia(partial)) { var evidence=await ContainerEvidence.Read(input,()=>false);Assert(evidence.Incomplete,"truncated MKV is detected by its declared segment boundary"); }
+            using(var input=SandboxedProcess.OpenMedia(intact)) { var evidence=await ContainerProbe.Read(input,()=>false);Assert(evidence.SegmentSizeKnown&&!evidence.Incomplete,"intact MKV segment fits its file without claiming all frames valid"); }
+            using(var input=SandboxedProcess.OpenMedia(partial)) { var evidence=await ContainerProbe.Read(input,()=>false);Assert(evidence.Incomplete,"truncated MKV is detected by its declared segment boundary"); }
             using(var backend=new PlaybackBackend()) {
                 await backend.Open(partial,Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0);
                 await Task.Delay(300);await backend.Get("demuxer-cache-state");
@@ -139,7 +139,7 @@ namespace CineAdapt.Windows {
                 await backend.Seek(-999999,false);await backend.Get("time-pos");Assert(Json.Number(backend.Property("time-pos"),1)<.2,"relative seek cannot move before the start");
             }
             string unknown=Path.Combine(Runtime.Root,"unknown-container-check.bin");File.WriteAllBytes(unknown,new byte[]{0x1a,0x45,0xdf,0xa3,0x80,0x18,0x53,0x80,0x67,0xff});
-            using(var input=SandboxedProcess.OpenMedia(unknown)) { var evidence=await ContainerEvidence.Read(input,()=>false);Assert(!evidence.SegmentSizeKnown&&!evidence.Incomplete,"unknown-length segment stays unknown"); }
+            using(var input=SandboxedProcess.OpenMedia(unknown)) { var evidence=await ContainerProbe.Read(input,()=>false);Assert(!evidence.SegmentSizeKnown&&!evidence.Incomplete,"unknown-length segment stays unknown"); }
         }
         static void Isolation() {
             string source=Path.Combine(Runtime.Root,"probe-selected.txt"),sibling=Path.Combine(Runtime.Root,"probe-sibling.txt"),outside=Path.Combine(Runtime.Root,"probe-forbidden-"+Guid.NewGuid().ToString("N")+".txt");

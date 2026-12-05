@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Replaceable playback backend adapters. Currently: isolated external mpv. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>CineAdapt.Windows</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CineAdapt.Core\CineAdapt.Core.csproj" />
+    <ProjectReference Include="..\CineAdapt.Devices\CineAdapt.Devices.csproj" />
+    <ProjectReference Include="..\CineAdapt.Sandbox\CineAdapt.Sandbox.csproj" />
+    <Using Include="CineAdapt.Core" />
+  </ItemGroup>
+</Project>

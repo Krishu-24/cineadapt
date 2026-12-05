@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- AppContainer launch, job limits, private IPC and pinned-runtime integrity. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>CineAdapt.Windows</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CineAdapt.Core\CineAdapt.Core.csproj" />
+    <Using Include="CineAdapt.Core" />
+  </ItemGroup>
+</Project>

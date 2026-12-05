@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CineAdapt.Core/CineAdapt.Core.csproj" />
+    <Project Path="src/CineAdapt.Devices/CineAdapt.Devices.csproj" />
+    <Project Path="src/CineAdapt.Sandbox/CineAdapt.Sandbox.csproj" />
+    <Project Path="src/CineAdapt.Playback/CineAdapt.Playback.csproj" />
+    <Project Path="src/CineAdapt.App/CineAdapt.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CineAdapt.Checks/CineAdapt.Checks.csproj" />
+  </Folder>
+</Solution>

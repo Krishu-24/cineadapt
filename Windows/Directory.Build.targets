@@ -1,0 +1,17 @@
+<Project>
+  <!-- The SDK embeds AppHostRelativeDotNet only on publish. CineAdapt runs from the build folder against the
+       pinned project-local runtime (WindowsBuild\dotnet), so rewrite the built apphost with the same SDK task.
+       The SDK is pinned (setup-dotnet.ps1); revisit these private target names when it is upgraded. -->
+  <Target Name="EmbedRelativeRuntime" AfterTargets="Build" Condition="'$(AppHostRelativeDotNet)' != '' and '$(OutputType)' != 'Library'" DependsOnTargets="_GetAppHostPaths;_GetAppHostCreationConfiguration">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$(OutDir)$(AssemblyName).exe"
+                   AppBinaryName="$(AssemblyName)$(TargetExt)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   WindowsGraphicalUserInterface="$(_UseWindowsGraphicalUserInterface)"
+                   Retries="$(CopyRetryCount)"
+                   RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)"
+                   DisableCetCompat="$(_DisableCetCompat)"
+                   DotNetSearchLocations="$(AppHostDotNetSearch)"
+                   AppRelativeDotNet="$(AppHostRelativeDotNet)" />
+  </Target>
+</Project>

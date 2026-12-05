@@ -1,12 +1,21 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
+using System.IO.Pipes;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
 
 namespace CineAdapt.Windows {
-    internal sealed class ContainerEvidence {
-        internal bool SegmentSizeKnown,Incomplete;internal long FileBytes,DeclaredEnd; internal double IndexedSeconds;
-        internal string Summary { get { return Incomplete ? "Incomplete MKV: declared segment extends beyond the available file. Seeking is limited to observed media." : SegmentSizeKnown ? "Declared MKV segment fits the file; frame completeness remains unverified." : "Container completeness unknown (no bounded segment size)."; } }
+    // Reads the MKV segment header inside the isolated container probe; never parses in-process.
+    internal static class ContainerProbe {
         internal static Task<ContainerEvidence> Read(FileStream input,Func<bool> canceled) {
             return Task.Run(delegate {
                 string executable=Path.Combine(Runtime.Root,"container-runtime","ContainerProbe.exe");

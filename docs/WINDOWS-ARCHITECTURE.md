@@ -8,6 +8,10 @@ Preserve the existing app's design, user interaction and fidelity contract. Choo
 
 The previous text-heavy WinForms library and dropdown toolbar have been removed. WinForms now supplies only the native video host/window; WPF supplies the library and transparent owned transport overlay. The isolated renderer's own borderless, non-activating top-level window is positioned over the video area; it is neither a child nor an owned window of the player. A cross-process child or owner joins the two processes' window management, so resize, show and minimize send synchronous messages that block the UI thread for as long as a hung helper takes to answer (measured: 4.2 s until the watchdog killed it; now about 21 ms). A dedicated worker thread applies every cross-process window call, geometry asynchronously and z-order synchronously, and the UI thread only publishes the wanted rectangle. The transport overlay is topmost while shown. The picture keeps full player resolution and aspect ratio; controls do not shrink it. Hardware-decoded surfaces stay in the isolated renderer process.
 
+## Code boundaries
+
+The .NET solution mirrors the project's architecture boundaries: `Core` (pure optimizer and snapshots, no OS calls) → `Devices` (read-only profilers) and `Sandbox` (AppContainer, job, pipe, runtime lock) → `Playback` (mpv adapter, isolated video surface, container probe) → `App` (UI). Dependencies point one way; the UI client carries no test or tooling entry points, which live in `tests/CineAdapt.Checks`. See `Windows/README.md`.
+
 ## Windows paths
 
 | Concern | Current Windows mechanism | Fidelity/evidence boundary |

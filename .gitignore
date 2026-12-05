@@ -33,3 +33,7 @@ WindowsBuild/
 /iPadOS/Signing.local.xcconfig
 .env
 .env.*
+
+# .NET build intermediates (outputs go to WindowsBuild/)
+Windows/**/bin/
+Windows/**/obj/

@@ -24,16 +24,30 @@ Automatic requests D3D11 hardware decoding with software fallback, GPU rendering
 
 ## Build and playback checks
 
-Use the installed Visual Studio C# compiler and .NET Framework 4.8; there are no NuGet dependencies. Run from the repository root in a normal Windows desktop session, outside an outer sandbox that prevents named-pipe access:
+The solution targets current-LTS .NET (10) and builds with a pinned, project-local SDK; there are no NuGet packages and nothing is installed system-wide. The two first-party native probes still use the installed Visual Studio C++ tools. Run from the repository root in a normal Windows desktop session, outside an outer sandbox that prevents named-pipe access:
 
 ```powershell
-.\Windows\setup-runtime.ps1 -Approved # after dependency approval
+.\Windows\setup-dotnet.ps1 -Approved  # pinned .NET SDK into WindowsBuild\dotnet, after dependency approval
+.\Windows\setup-runtime.ps1 -Approved # mpv/FFmpeg, after dependency approval
 .\Windows\generate-fixtures.ps1
 .\Windows\build.ps1 -Test
 .\Windows\build.ps1 -Run
 ```
 
 `-Test` covers policy, library scans, malformed media, descriptor seeking, six-codec PCM, embedded subtitle/chapter selection, muted GPU playback, UI responsiveness and z-order with a frozen renderer, runtime-file locking and sandbox-grant cleanup (65 checks at the last run). The GPU checks briefly show small renderer windows; run them in a normal desktop session. It does **not** run IsolationProbe. Read `WindowsBuild/test-results.txt`. Short generated fixtures do not establish UHD throughput, a zero-drop multi-hour run, sample-exact audio or physical A/V sync. Startup drop counts varied between runs.
+
+## Solution layout
+
+| Project | Role | Depends on |
+|---|---|---|
+| `src/CineAdapt.Core` | Pure decision logic and data: library, playback plan/optimizer, device snapshots, container evidence, JSON | nothing |
+| `src/CineAdapt.Devices` | Read-only CoreAudio/DXGI profiling, change notifications, resource budget | Core |
+| `src/CineAdapt.Sandbox` | AppContainer launch, job limits, private pipe, runtime integrity | Core |
+| `src/CineAdapt.Playback` | mpv adapter, isolated video surface, bounded container probe | Core, Devices, Sandbox |
+| `src/CineAdapt.App` | WPF/WinForms client (`CineAdapt.exe`) | all of the above |
+| `tests/CineAdapt.Checks` | Development checks and tools (`CineAdapt.Checks.exe self-test \| isolation \| objects \| scale \| build-objects \| movies <folder>`) | all libraries |
+
+The shipped client contains no check or build-tool entry points. Both executables find the pinned runtime in `WindowsBuild\dotnet` through an app-relative apphost (`Directory.Build.targets`), so no .NET install, PATH or registry change is needed.
 
 `--review-fixture` opens only the generated codec fixture and writes its device-query summary to `WindowsBuild/review-fixture.txt`; normal playback does not write that review log.
 
@@ -55,10 +69,10 @@ The user approved project-local Rust tools and pinned source. These are optional
 python Windows/setup-object-tools.py
 .\Windows\prepare-object-linker.ps1
 .\Windows\build.ps1
-$build = Start-Process .\WindowsBuild\CineAdapt.exe '--build-objects' -WindowStyle Hidden -PassThru -Wait
+$build = Start-Process .\WindowsBuild\CineAdapt.Checks.exe 'build-objects' -WindowStyle Hidden -PassThru -Wait
 Get-Content WindowsBuild/object-build.log
 .\Windows\build-object-probe.ps1
-$check = Start-Process .\WindowsBuild\CineAdapt.exe '--check-objects' -WindowStyle Hidden -PassThru -Wait
+$check = Start-Process .\WindowsBuild\CineAdapt.Checks.exe 'objects' -WindowStyle Hidden -PassThru -Wait
 Get-Content WindowsBuild/object-checks.txt
 ```
 

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Development checks and tools. Deliberately not a NuGet test framework: zero package dependencies. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>CineAdapt.Windows</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>..\..\src\CineAdapt.App\app.manifest</ApplicationManifest>
+    <UseAppHost>true</UseAppHost>
+    <AppHostDotNetSearch>AppRelative</AppHostDotNetSearch>
+    <AppHostRelativeDotNet>dotnet</AppHostRelativeDotNet>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CineAdapt.Core\CineAdapt.Core.csproj" />
+    <ProjectReference Include="..\..\src\CineAdapt.Devices\CineAdapt.Devices.csproj" />
+    <ProjectReference Include="..\..\src\CineAdapt.Sandbox\CineAdapt.Sandbox.csproj" />
+    <ProjectReference Include="..\..\src\CineAdapt.Playback\CineAdapt.Playback.csproj" />
+    <Using Include="CineAdapt.Core" />
+  </ItemGroup>
+</Project>
