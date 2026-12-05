@@ -96,6 +96,13 @@ namespace CineAdapt.Windows {
         internal static Border Symbol(string icon) {
             return new Border { Width = 51, Height = 51, CornerRadius = new CornerRadius(14), Background = Color("#1AF7E0C2"), BorderBrush = Color("#33F7E0C2"), BorderThickness = new Thickness(1), Child = Icon(icon, 23, Gold), HorizontalAlignment = HorizontalAlignment.Center };
         }
+        // Mac rows use middle truncation so the end of a release name (resolution, audio) stays visible. WPF only trims the
+        // end, so the middle is cut by character count; the full name stays in the tooltip.
+        internal static string Middle(string text, int max) {
+            if (text == null || text.Length <= max) return text;
+            int head = (max - 1) / 2 + 1, tail = max - 1 - head;
+            return text.Substring(0, head).TrimEnd() + "…" + text.Substring(text.Length - tail).TrimStart();
+        }
         internal static void DarkTitle(Window window) {
             window.SourceInitialized += delegate {
                 int on = 1;
@@ -112,6 +119,11 @@ namespace CineAdapt.Windows {
         internal Movie Movie; public string Name {
             get {
                 return Movie.Name;
+            }
+        }
+        public string Display {
+            get {
+                return Cinema.Middle(Movie.Name, 34);
             }
         }
         public object Icon {
@@ -384,6 +396,12 @@ namespace CineAdapt.Windows {
             var title = Cinema.Text(movie.Name, 34, Cinema.Ink);
             title.FontWeight = FontWeights.SemiBold;
             title.TextAlignment = TextAlignment.Center;
+            // At most three lines, like the Mac's lineLimit(3); the full name stays in the tooltip.
+            title.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            title.LineHeight = 44;
+            title.MaxHeight = 132;
+            title.TextTrimming = TextTrimming.CharacterEllipsis;
+            title.ToolTip = movie.Name;
             title.Margin = new Thickness(0, 13, 0, 13);
             heroContents.Children.Add(title);
             if (!demo) {

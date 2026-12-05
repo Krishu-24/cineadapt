@@ -79,6 +79,12 @@ User report: no Dolby Vision choice like the Mac's for a Dolby Vision movie, and
 - **Checked by screenshot** (fullscreen on the 1920×1200 display at 125 % scaling): bar readable, panel above and right-aligned, no overlap, controls structured as on the Mac. Library page checked too and unchanged.
 - **Not verified.** I do not have the user's Avatar file, so I could not reproduce "stretched" with that exact movie; the fixes above address what the screenshots showed. If the problem persists with a specific file or window size, a screenshot of it is the fastest way to pin it down.
 
+### 9a. Library names (from the user's Avatar screenshot)
+
+- The Avatar library page already shows `Dolby Vision P8` on the source card, so the new detection works on a real file (the page is built from the same header read; this is the source label only, not an output claim).
+- Sidebar rows now use middle truncation (`Cinema.Middle`, 34 characters; full name in the tooltip) and the hero title is capped at three lines with an ellipsis, as the Mac does (`lineLimit(1)` / `lineLimit(3)` with middle truncation). **Why:** scene-release names such as the Avatar one are over 100 characters; end-truncation hid the resolution/audio tags. WPF cannot truncate in the middle by width, so the cut is by character count and approximate.
+- The first screenshot (empty library with the title bar and left margin clipped) could not be reproduced: launching and maximizing the empty library here renders normally (window rect −9,−9 to 1929,1149 on the 1920×1200 display). Unknown cause; if it recurs, note what was done just before (maximize, snap, monitor change).
+
 ## 10. What remains and why it was not done
 
 | Item | Blocker |
