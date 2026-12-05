@@ -126,6 +126,20 @@ Record: `WindowsBuild/hdmi-baseline-connected.md` (git-ignored, kept locally). R
 - **Finding:** with default settings the app plays the file's default track (Hindi DD+), not the Atmos track. Picking tracks is the user's call (language), so I did not change policy. Instead the Audio menu now labels tracks with the object format and layout (`TrackLabel`: e.g. "Track 2 · TrueHD Atmos · 7.1 · en"; Atmos/DTS:X read from the codec profile, layout from the channel count only, odd counts shown as "N ch"). A check covers it (self-test 97/97).
 - **Picture, unchanged and user-side:** the chain is at 4K30 8-bit RGB HDR10. 4K60/10-bit needs the HDMI 2.0 "enhanced" signal format enabled for the HT-A9 input and the Mi TV port; I cannot and did not change device menus. After the user does so, re-run `hdmi-baseline.ps1` to see whether new modes or a Dolby Vision block appear. Nothing here claims Dolby Vision output.
 
+## 9f. Passthrough sweep with the HT-A9 display open (submission side)
+
+`audio-passthrough` gained an optional start offset (`<file> [seconds] [codec] [startSeconds]`, default 900) because opening a high-bitrate remux 900 s in exceeded the five-second restart limit. Each run is audible (about 25 s). What mpv *submitted* to the Mi TV / HT-A9 endpoint (WASAPI exclusive):
+
+| Source | Submitted | Notes |
+|---|---|---|
+| Avatar track 3, AC-3 5.1 | `spdif-ac3`, 48 kHz | |
+| Avatar track 1, E-AC-3 5.1 | `spdif-eac3`, 192 kHz | |
+| Avatar track 2, TrueHD + Atmos 7.1 | `spdif-truehd`, 192 kHz, 8 ch | first attempt failed with "seek did not restart playback within five seconds"; retry passed (intermittent, cause not isolated) |
+| The Odyssey, DTS-HD MA 5.1 | `spdif-dtshd`, 192 kHz, 8 ch | needed start offset 120 s |
+| Top Gun Maverick, E-AC-3 5.1 (Atmos per file name) | `spdif-eac3`, 192 kHz | mpv reports no Atmos profile for this track; the file name is not evidence, so "Atmos" is not claimed from the app side |
+
+Not covered: plain DTS core, PCM (Sound = PCM), and any receiver-side confirmation. The user reads the HT-A9 display for the latter; results are recorded below once given.
+
 ## 10. What remains and why it was not done
 
 | Item | Blocker |

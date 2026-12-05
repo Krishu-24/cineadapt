@@ -36,8 +36,8 @@ namespace CineAdapt.Windows {
                     break;
                 case "audio-passthrough":
                     if (args.Length >= 2) {
-                        int seconds;
-                        return AudioPassthroughCheck.Run(args[1], args.Length >= 3 && Int32.TryParse(args[2], out seconds) && seconds > 0 && seconds <= 120 ? seconds : 20, args.Length == 4 ? args[3] : null);
+                        int seconds; double startAt;
+                        return AudioPassthroughCheck.Run(args[1], args.Length >= 3 && Int32.TryParse(args[2], out seconds) && seconds > 0 && seconds <= 120 ? seconds : 20, args.Length >= 4 ? args[3] : null, args.Length == 5 && Double.TryParse(args[4], out startAt) && startAt >= 0 ? startAt : 900);
                     }
                     break;
                 case "movies":
@@ -45,7 +45,7 @@ namespace CineAdapt.Windows {
                         return MovieCheck.Run(args[1]);
                     break;
             }
-            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | dolby-vision <file> [display] | audio-passthrough <file> [seconds] [codec] | new-runtime-key <dir> | sign-runtime <key.pem> | movies <folder>\r\n");
+            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | dolby-vision <file> [display] | audio-passthrough <file> [seconds] [codec] [startSeconds] | new-runtime-key <dir> | sign-runtime <key.pem> | movies <folder>\r\n");
             return 2;
         }
     }

@@ -9,7 +9,7 @@ namespace CineAdapt.Windows {
     // Plays a short, audible stretch of one movie through the real route and records what was requested versus what the
     // renderer says it submitted. It cannot observe the receiver: what the soundbar decodes is a manual reading.
     internal static class AudioPassthroughCheck {
-        internal static int Run(string path, int seconds, string codec = null) {
+        internal static int Run(string path, int seconds, string codec = null, double start = 900) {
             var report = new StringBuilder();
             int code = 0;
             using (var window = new Form { Opacity = 0, ShowInTaskbar = false, ClientSize = new System.Drawing.Size(1280, 720) })
@@ -27,7 +27,7 @@ namespace CineAdapt.Windows {
                         report.AppendLine("Plan reason: " + plan.Reason);
                         using (var backend = new MpvBackend()) {
                             try {
-                                await backend.Open(path, plan, surface.Handle, false, false, 900);
+                                await backend.Open(path, plan, surface.Handle, false, false, start);
                                 foreach (var t in Json.Array(backend.Property("track-list")).Where(t => Json.Text(Json.Get(t, "type")) == "audio"))
                                     report.AppendLine("Audio track " + Json.Write(Json.Get(t, "id")) + ": " + Json.Write(Json.Get(t, "codec")) + " · " + Json.Write(Json.Get(t, "codec-profile")) + " · " + Json.Write(Json.Get(t, "demux-channel-count")) + " ch · " + Json.Write(Json.Get(t, "lang")));
                                 if (codec != null) {
