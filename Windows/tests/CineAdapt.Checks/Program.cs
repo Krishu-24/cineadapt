@@ -20,12 +20,14 @@ namespace CineAdapt.Windows {
                     return Checks.RunScale();
                 case "build-objects":
                     return ObjectBuild.Run();
+                case "baseline":
+                    return BaselineCommand.Run();
                 case "movies":
                     if (args.Length == 2)
                         return MovieCheck.Run(args[1]);
                     break;
             }
-            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | movies <folder>\r\n");
+            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | movies <folder>\r\n");
             return 2;
         }
     }

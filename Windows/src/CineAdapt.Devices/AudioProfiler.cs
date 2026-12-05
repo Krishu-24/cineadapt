@@ -14,7 +14,7 @@ using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
 namespace CineAdapt.Windows {
-    internal static class AudioProfiler {
+    internal static partial class AudioProfiler {
         internal static object CreateEnumerator() {
             return new DeviceEnumerator();
         }
@@ -75,14 +75,19 @@ namespace CineAdapt.Windows {
                 // Probe only on an API-reported HDMI/DisplayPort endpoint. This
                 // queries the driver; no audio stream or system setting is opened.
                 if (result.DigitalDisplay) {
-                    Probe(client, result, "ac3", new Guid("00000092-0000-0010-8000-00aa00389b71"), 2, 48000);
-                    Probe(client, result, "dts", new Guid("00000008-0000-0010-8000-00aa00389b71"), 2, 48000);
-                    Probe(client, result, "eac3", new Guid("0000000a-0cea-0010-8000-00aa00389b71"), 2, 192000);
-                    Probe(client, result, "dts-hd", new Guid("0000000b-0cea-0010-8000-00aa00389b71"), 8, 192000);
-                    Probe(client, result, "truehd", new Guid("0000000c-0cea-0010-8000-00aa00389b71"), 8, 192000);
+                    ProbeEncoded(client, result);
                 }
             } catch (Exception ex) { result.Error = "CoreAudio " + stage + " unavailable (0x" + ex.HResult.ToString("X8") + "); no support inferred."; } finally { Release(spatialObject); Release(clientObject); Release(store); Release(device); Release(enumerator); }
             return result;
+        }
+        // The IEC 61937 transport formats checked on every digital route, in one place for the
+        // player's route decision and the hardware baseline.
+        static void ProbeEncoded(IAudioClient client, AudioSnapshot result) {
+            Probe(client, result, "ac3", new Guid("00000092-0000-0010-8000-00aa00389b71"), 2, 48000);
+            Probe(client, result, "dts", new Guid("00000008-0000-0010-8000-00aa00389b71"), 2, 48000);
+            Probe(client, result, "eac3", new Guid("0000000a-0cea-0010-8000-00aa00389b71"), 2, 192000);
+            Probe(client, result, "dts-hd", new Guid("0000000b-0cea-0010-8000-00aa00389b71"), 8, 192000);
+            Probe(client, result, "truehd", new Guid("0000000c-0cea-0010-8000-00aa00389b71"), 8, 192000);
         }
         static void Probe(IAudioClient client, AudioSnapshot result, string codec, Guid subtype, int channels, int rate) {
             // WAVEFORMATEXTENSIBLE transport query. Exact source-specific transport
@@ -122,7 +127,7 @@ namespace CineAdapt.Windows {
         }
         [StructLayout(LayoutKind.Explicit, Size = 24)]
         struct PropVariant {
-            [FieldOffset(0)] public ushort Type; [FieldOffset(8)] public IntPtr Pointer; [FieldOffset(8)] public uint Integer;
+            [FieldOffset(0)] public ushort Type; [FieldOffset(8)] public IntPtr Pointer; [FieldOffset(8)] public uint Integer; [FieldOffset(16)] public IntPtr BlobData;
         }
         [DllImport("ole32.dll")] static extern int PropVariantClear(ref PropVariant value);
         [ComImport, Guid("bcde0395-e52f-467c-8e3d-c4579291692e")]
@@ -130,11 +135,16 @@ namespace CineAdapt.Windows {
         }
         [ComImport, Guid("a95664d2-9614-4f35-a746-de8db63617e6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IMMDeviceEnumerator {
-            [PreserveSig] int EnumAudioEndpoints(int flow, uint mask, out IntPtr devices);
+            [PreserveSig] int EnumAudioEndpoints(int flow, uint mask, out IMMDeviceCollection devices);
             [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice device);
             [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
             [PreserveSig] int RegisterEndpointNotificationCallback(IEndpointNotifications callback);
             [PreserveSig] int UnregisterEndpointNotificationCallback(IEndpointNotifications callback);
+        }
+        [ComImport, Guid("0bd7a1be-7a1a-44db-8397-cc5392387b5e"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        interface IMMDeviceCollection {
+            [PreserveSig] int GetCount(out uint count);
+            [PreserveSig] int Item(uint index, out IMMDevice device);
         }
         [ComImport, Guid("d666063f-1587-4e43-81f1-b948e807363f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface IMMDevice {

@@ -23,6 +23,15 @@ The reported 32 bits per pixel is a desktop framebuffer value, **not evidence of
 
 ## Resume the physical baseline
 
+**Recorder (added 6 December 2026):** `.\Windows\hdmi-baseline.ps1` writes `WindowsBuild\hdmi-baseline.md` (plus a timestamped copy). It is read-only and fills in steps 1–2 for every active output and endpoint, with API readings and what the display advertises in its EDID kept apart:
+
+- per display: DXGI colour space, bits per colour, desktop mode and refresh, the output technology (HDMI, DisplayPort, internal), Windows' advanced-colour flags with the derived mode (HDR on, automatic colour management that is SDR, or off), SDR white level, and the EDID (identity, preferred timing, advertised HDR static metadata and peak/min nits, colourimetry, Dolby Vision/HDR10+ blocks, HDMI/HDMI Forum TMDS limits, advertised audio formats and speaker allocation; serial numbers are not read);
+- per audio endpoint: form factor, mix and device formats, spatial-audio capacity, the exclusive-mode PCM matrix (2/6/8 channels, 44.1–192 kHz, 16/24/32 bit) and which IEC 61937 transports (AC-3, DTS, E-AC-3, DTS-HD, TrueHD/MAT) the driver accepts.
+
+The file ends with the manual observation and playback-run tables below. Exit code 3 means the record was written but no HDMI/DisplayPort route exists yet. A driver or EDID advertisement is not delivery; the Sony and TV signal screens remain the evidence for step 5.
+
+**First laptop-only record (6 December 2026, no external route connected):** internal NE153WUM-NY1 at 1920 × 1200, 165 Hz, 8-bit RGB. Windows reports advanced colour enabled with wide colour enforced (automatic colour management, SDR) and DXGI reports an SDR colour space, so HDR is off. The Realtek speakers accept 2/6-channel PCM up to 192 kHz and no encoded transport. The Mi TV HDMI endpoint is known to Windows but not present. The route is not connected, so every HDMI item below is still open.
+
 1. Connect Legion HDMI → HT-A9 HDMI IN → Mi TV and select HDMI on the HT-A9. Repeat the present-device snapshot. Record the TV model, connected input and receiver/TV signal screens without guessing from device names.
 2. Record Windows Advanced display resolution, exact refresh rate, active signal mode, bit depth, color format/space, and HDR availability/current state. Record the selected HDMI audio endpoint and its advertised encoded formats and PCM channel layouts. Advertised support remains separate from delivered output.
 3. Obtain explicit approval for a specific project-local player build before dependency setup. Review its source, license, exact version and checksum. No build has been selected or approved yet. Use isolated configuration, disabled scripts and network access, bounded helpers and private local IPC when implementing the runner.

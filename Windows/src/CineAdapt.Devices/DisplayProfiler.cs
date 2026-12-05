@@ -14,7 +14,7 @@ using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
 namespace CineAdapt.Windows {
-    internal static class DisplayProfiler {
+    internal static partial class DisplayProfiler {
         [StructLayout(LayoutKind.Sequential)]
         struct Rect {
             public int Left, Top, Right, Bottom;

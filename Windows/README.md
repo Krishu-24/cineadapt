@@ -34,7 +34,7 @@ The solution targets current-LTS .NET (10) and builds with a pinned, project-loc
 .\Windows\build.ps1 -Run
 ```
 
-`-Test` covers policy, library scans, malformed media, descriptor seeking, six-codec PCM, embedded subtitle/chapter selection, muted GPU playback, UI responsiveness and z-order with a frozen renderer, runtime-file locking and sandbox-grant cleanup (68 checks at the last run). The GPU checks briefly show small renderer windows; run them in a normal desktop session. It does **not** run IsolationProbe. Read `WindowsBuild/test-results.txt`. Short generated fixtures do not establish UHD throughput, a zero-drop multi-hour run, sample-exact audio or physical A/V sync. Startup drop counts varied between runs.
+`-Test` covers policy, library scans, malformed media, descriptor seeking, six-codec PCM, embedded subtitle/chapter selection, muted GPU playback, UI responsiveness and z-order with a frozen renderer, runtime-file locking and sandbox-grant cleanup (75 checks at the last run). The GPU checks briefly show small renderer windows; run them in a normal desktop session. It does **not** run IsolationProbe. Read `WindowsBuild/test-results.txt`. Short generated fixtures do not establish UHD throughput, a zero-drop multi-hour run, sample-exact audio or physical A/V sync. Startup drop counts varied between runs.
 
 ## Solution layout
 
@@ -56,6 +56,10 @@ The shipped client contains no check or build-tool entry points. Both executable
 Run `.\Windows\check-scale.ps1` separately for the generated 3½-hour sparse MKV. It passed seeks near the end and back near the beginning with media beyond the 100 GB logical offset; physical allocation was about 17 MiB. This checks 64-bit file offsets and timeline seeking, not sustained UHD throughput or a full-length playback soak. Read `WindowsBuild/scale-checks.txt`.
 
 The visible H.264 fixture showed the test pattern in the attached player, with correct fullscreen aspect ratio. The helper creates its own window; the broker adopts only that process's surface. Minimized startup produced a black attached surface despite valid decode telemetry and was removed. Native pipe handles must not be bound to the parent's CLR completion port before inheritance: the child's overlapped operations caused a parent CLR crash with the original implementation.
+
+## Hardware baseline
+
+`.\Windows\hdmi-baseline.ps1` records every attached display (DXGI and Windows colour readings plus the EDID the display advertises) and every active audio endpoint (format and spatial readings, exclusive-mode PCM matrix, encoded-transport acceptance) to `WindowsBuild/hdmi-baseline.md`. It is read-only. Run it with the HDMI route connected and again after a reconnect; fill in the manual TV/receiver rows from their own signal screens. See `docs/WINDOWS-BASELINE.md`. The checks cover the EDID parser against a synthetic display (6 checks) and that the inventory renders on this machine.
 
 ## Separate isolation check
 

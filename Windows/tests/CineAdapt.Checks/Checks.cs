@@ -119,6 +119,9 @@ namespace CineAdapt.Windows {
             report.AppendLine("Detected source tracks: " + Json.Write(backend.Property("track-list")));
         }
         static void Unit() {
+            EdidCheck.Verify(Assert);
+            var inventory = HardwareInventory.Read(); string inventoryText = inventory.Markdown();
+            Assert(inventory.Outputs.Count > 0 && inventory.Endpoints.Count > 0 && inventoryText.Contains("## Measured: display outputs") && inventoryText.Contains("## Manual observations"), "hardware baseline reads displays and audio endpoints read-only and renders a run record");
             Assert(SourcePresentation.SourceCodec(new MediaTrack { Codec = "truehd" }) == "Dolby TrueHD", "TrueHD alone does not imply source Atmos");
             Assert(SourcePresentation.SourceCodec(new MediaTrack { Codec = "truehd", Profile = "Dolby TrueHD + Dolby Atmos" }) == "Dolby TrueHD + Dolby Atmos", "explicit decoder Atmos profile is retained as source evidence");
             using (var notifications = new DeviceNotifications(delegate {
