@@ -12,15 +12,18 @@ namespace CineAdapt.Windows {
     // (including whether libplacebo lists a Dolby Vision pass), and what the display allows. Opens the file through the
     // normal isolated backend; nothing is written beside the report file.
     internal static class DolbyVisionCheck {
-        internal static int Run(string path) {
+        internal static int Run(string path, string displayName = null) {
             var report = new StringBuilder();
             int code = 0;
-            using (var window = new Form { Opacity = 0, ShowInTaskbar = false, ClientSize = new Size(1280, 720) })
+            // Optional second argument: GDI name of the display to open the (invisible) video window on, e.g. \.\DISPLAY6.
+            var target = displayName == null ? null : Screen.AllScreens.FirstOrDefault(s => String.Equals(s.DeviceName, displayName, StringComparison.OrdinalIgnoreCase));
+            using (var window = new Form { Opacity = 0, ShowInTaskbar = false, ClientSize = new Size(1280, 720), StartPosition = target == null ? FormStartPosition.WindowsDefaultLocation : FormStartPosition.Manual, Location = target == null ? Point.Empty : target.Bounds.Location })
             using (var surface = new Panel { Dock = DockStyle.Fill }) {
                 window.Controls.Add(surface);
                 window.Shown += async delegate {
                     try {
                         var display = DisplayProfiler.Read(Screen.FromControl(window).DeviceName);
+                        report.AppendLine("Window on: " + Screen.FromControl(window).DeviceName);
                         report.AppendLine("Display: " + display.Summary);
                         report.AppendLine("HDR available to the plan: " + (display.Hdr && display.Error == null));
                         foreach (var mode in new[] { PictureMode.Automatic, PictureMode.Hdr10Base }) {

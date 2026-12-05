@@ -31,15 +31,15 @@ namespace CineAdapt.Windows {
                 case "baseline":
                     return BaselineCommand.Run();
                 case "dolby-vision":
-                    if (args.Length == 2)
-                        return DolbyVisionCheck.Run(args[1]);
+                    if (args.Length == 2 || args.Length == 3)
+                        return DolbyVisionCheck.Run(args[1], args.Length == 3 ? args[2] : null);
                     break;
                 case "movies":
                     if (args.Length == 2)
                         return MovieCheck.Run(args[1]);
                     break;
             }
-            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | dolby-vision <file> | new-runtime-key <dir> | sign-runtime <key.pem> | movies <folder>\r\n");
+            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | dolby-vision <file> [display] | new-runtime-key <dir> | sign-runtime <key.pem> | movies <folder>\r\n");
             return 2;
         }
     }

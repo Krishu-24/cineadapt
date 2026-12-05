@@ -104,6 +104,18 @@ User report: no Dolby Vision choice like the Mac's for a Dolby Vision movie, and
 
 **How Dolby Vision output could work (research, web sources are mostly forum posts; treat as leads, not facts).** (1) A 2021 Kodi developer said Windows exposes no Dolby Vision API to apps; (2) community Kodi builds are reported to play Dolby Vision on Windows with NVIDIA graphics, i.e. a driver-specific route; this laptop has an NVIDIA GPU and Kodi installed; (3) Dell's KB says the Dolby Vision display option disappears while Windows auto colour management is on; (4) microsoft-pipeline apps (Netflix, Movies & TV) are the supported route. The user's display chain (Legion HDMI → HT-A9 → Mi TV) was not connected, so whether that chain accepts Dolby Vision is unknown; the baseline tool will record the TV's EDID Dolby Vision block once connected.
 
+## 9d. First real HDMI baseline (route connected by the user)
+
+Record: `WindowsBuild/hdmi-baseline-connected.md` (git-ignored, kept locally). Read-only; nothing was changed. The Atmos for Headphones trial was dropped (see below).
+
+- **Route found:** NVIDIA GeForce RTX 5060 Laptop GPU → "Mi TV" over HDMI (the internal panel is on the AMD iGPU). The only sink Windows sees is the Mi TV (EDID: SNY 0x05D1, 2020, 144×81 cm). The Sony HT-A9 does not appear as a sink; as far as I know it has no HDMI input, so it would be fed from the TV by eARC. That chain is unverified.
+- **Picture, as Windows reports it:** 3840×2160 at **30 Hz**, RGB **8-bit**; Windows HDR is **on** (advanced colour on, not wide-colour-enforced), DXGI colour space PQ/BT.2020, SDR white 244 nits, panel peak 1499 nits (min 0.01). The EDID lists HDMI VSDB max TMDS 300 MHz, which is consistent with the 4K30 mode: 4K60 and 10-bit would need the TV input in its enhanced/HDMI 2.0 mode (to be checked on the TV; a manual row exists).
+- **Dolby Vision: the TV does not advertise it** (EDID Dolby Vision block: no; HDR10+ block: no; HDR10 PQ: yes). So Dolby Vision output is not possible on this chain as it stands, regardless of software. It may only appear in enhanced HDMI mode (unverified).
+- **Audio:** the default render endpoint is now "Mi TV (NVIDIA High Definition Audio)": 8-channel mix, **20 dynamic objects** reported by the Spatial Audio API (which spatial format is active was not checked), and the driver accepts **ac3, dts, eac3, dts-hd and truehd** IEC 61937 transports. The default device format is an IEC 61937 transport GUID that matches Dolby MLP (TrueHD) at 8 ch / 192 kHz, i.e. encoded passthrough appears already configured in Windows. The sink's EDID declares LPCM up to 8 ch, AC-3, E-AC-3 (8 ch), MAT/TrueHD (8 ch), DTS, DTS-HD. These are advertisements and driver acceptance; what the soundbar actually decodes is a manual observation not yet taken.
+- **Dolby Vision probe on the TV** (muted, window on DISPLAY6): HDR is available to the plan; Automatic shows the libplacebo "reshaping" pass and tone mapping 1499 → 1499 nits (peak matched, i.e. HDR output of the Dolby Vision-processed picture); HDR10 Base shows no reshaping. Still not Dolby Vision output.
+- **Why the headphones trial was dropped:** it was only a test bench for Windows spatial objects on a laptop with no HDMI route. With the HDMI endpoint now reporting 20 dynamic objects and TrueHD acceptance, the real Atmos routes can be tested directly.
+- `dolby-vision` probe gained an optional display argument (`CineAdapt.Checks.exe dolby-vision <file> [\.\DISPLAYn]`).
+
 ## 10. What remains and why it was not done
 
 | Item | Blocker |
