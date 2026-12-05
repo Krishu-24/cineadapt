@@ -17,7 +17,7 @@ using Forms = System.Windows.Forms;
 
 namespace CineAdapt.Windows {
     internal static class Cinema {
-        internal static readonly Brush Ink = Color("#F0F0F2"), Muted = Color("#99999F"), Gold = Color("#F7E0C2"), Edge = Color("#1AFFFFFF"), Issue = Color("#FF7075");
+        internal static readonly Brush Ink = Color("#F0F0F2"), Muted = Color("#A2A2A9"), Gold = Color("#F7E0C2"), Edge = Color("#1AFFFFFF"), Issue = Color("#FF7075");
         internal static Brush Color(string text) {
             return (Brush)new BrushConverter().ConvertFromString(text);
         }
@@ -30,6 +30,18 @@ namespace CineAdapt.Windows {
         }
         internal static TextBlock Text(string value, double size, Brush color) {
             return new TextBlock { Text = value, FontSize = size, Foreground = color, TextWrapping = TextWrapping.Wrap };
+        }
+        // The type scale. Hierarchy comes from size, weight and tone together, never from colour alone:
+        // display 30 / title 22 / headline 15 / body 13 / caption 12 / overline 11 (upper case, semibold, muted).
+        internal static TextBlock Role(string value, string role) {
+            switch (role) {
+                case "display": { var t = Text(value, 30, Ink); t.FontWeight = FontWeights.SemiBold; return t; }
+                case "title": { var t = Text(value, 22, Ink); t.FontWeight = FontWeights.SemiBold; return t; }
+                case "headline": { var t = Text(value, 15, Ink); t.FontWeight = FontWeights.SemiBold; return t; }
+                case "caption": return Text(value, 12, Muted);
+                case "overline": { var t = Text(value == null ? null : value.ToUpperInvariant(), 11, Muted); t.FontWeight = FontWeights.SemiBold; return t; }
+                default: return Text(value, 13, Ink);
+            }
         }
         internal static System.Windows.Shapes.Path Icon(string name, double size, Brush color) {
             string path;
@@ -142,7 +154,7 @@ namespace CineAdapt.Windows {
         AudioSnapshot audio = new AudioSnapshot(); DisplaySnapshot display = new DisplaySnapshot(); DeviceNotifications notifications; volatile bool devicesDirty = true; DateTime lastDevices = DateTime.MinValue;
         DispatcherTimer hoverTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) }, deviceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         TextBlock pictureSource, pictureInfo, pictureProcessing, pictureProcessingInfo, pictureDevice, pictureDeviceInfo, soundSource, soundInfo, soundProcessing, soundProcessingInfo, soundDevice, soundDeviceInfo, pathCaption, inspectionNotice;
-        Button play, pin; Expander formatLookup, sourceDisclosure; string formatSignature; Movie target {
+        Button play, pin; Expander formatLookup, sourceDisclosure; string formatSignature; StackPanel heroBadges; readonly Dictionary<TextBlock, StackPanel> nodeBadges = new Dictionary<TextBlock, StackPanel>(); Movie target {
             get {
                 return pinned ?? hovered ?? selected;
             }
@@ -170,7 +182,7 @@ namespace CineAdapt.Windows {
             Find<ContentControl>("OptionsIcon").Content = Cinema.Icon("options", 18, Cinema.Muted);
             Find<ContentControl>("DropIcon").Content = Cinema.Icon("folder", 17, Cinema.Muted);
             Find<ContentControl>("SearchIcon").Content = Cinema.Icon("search", 14, Cinema.Muted);
-            Find<Button>("ChooseEmpty").Content = Cinema.Label("folder", "Choose Folder…", Brushes.Black);
+            Find<Button>("ChooseEmpty").Content = Cinema.Label("folder", "Choose Folder…", Cinema.Color("#1A1408"));
             Find<Button>("ChooseEmpty").Click += Choose;
             Find<Button>("ChooseHeader").Click += Choose;
             Find<Button>("Samples").Click += delegate {
@@ -370,7 +382,8 @@ namespace CineAdapt.Windows {
                 inspector.Dispose();
             BuildDetails(movie);
             if (demo) {
-                source = new SourcePresentation { Picture = "HEVC · 3840 × 2160 · 10-bit · " + (movie.Name.Contains("Dolby") ? "Dolby Vision P7" : "PQ"), Sound = "Dolby TrueHD", SoundDetail = "8 channels · 48 kHz", Tracks = new MediaTrack[0], SourceDetails = "Sample metadata for exploring the interface. No movie is loaded." };
+                bool dv = movie.Name.Contains("Dolby");
+                source = new SourcePresentation { Picture = "HEVC · 3840 × 2160 · 10-bit · " + (dv ? "Dolby Vision P7" : "PQ"), PictureCore = "HEVC · 3840 × 2160 · 10-bit", PictureBadges = dv ? new[] { "text:4K", FormatBadges.DolbyVision, FormatBadges.Hdr10 } : new[] { "text:4K", FormatBadges.Hdr10 }, SoundBadges = new[] { FormatBadges.DolbyTrueHd }, Sound = "Dolby TrueHD", SoundDetail = "8 channels · 48 kHz", Tracks = new MediaTrack[0], SourceDetails = "Sample metadata for exploring the interface. No movie is loaded." };
                 RefreshPath();
                 return;
             }
@@ -391,55 +404,57 @@ namespace CineAdapt.Windows {
         }
         void BuildDetails(Movie movie) {
             details.Children.Clear();
-            var heroContents = new StackPanel { Margin = new Thickness(22, 25, 22, 25) };
-            heroContents.Children.Add(Cinema.Symbol("film"));
-            var title = Cinema.Text(movie.Name, 34, Cinema.Ink);
-            title.FontWeight = FontWeights.SemiBold;
+            var heroContents = new StackPanel { Margin = new Thickness(28, 30, 28, 30) };
+            var title = Cinema.Role(movie.Name, "display");
             title.TextAlignment = TextAlignment.Center;
             // At most three lines, like the Mac's lineLimit(3); the full name stays in the tooltip.
             title.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-            title.LineHeight = 44;
-            title.MaxHeight = 132;
+            title.LineHeight = 38;
+            title.MaxHeight = 114;
             title.TextTrimming = TextTrimming.CharacterEllipsis;
             title.ToolTip = movie.Name;
-            title.Margin = new Thickness(0, 13, 0, 13);
+            title.Margin = new Thickness(0, 0, 0, 12);
             heroContents.Children.Add(title);
             if (!demo) {
-                var size = Cinema.Text("MKV · " + (movie.Bytes / (1024.0 * 1024 * 1024)).ToString("0.##") + " GB", 13, Cinema.Muted);
+                var size = Cinema.Role("MKV · " + (movie.Bytes / (1024.0 * 1024 * 1024)).ToString("0.##") + " GB", "caption");
                 size.TextAlignment = TextAlignment.Center;
-                size.Margin = new Thickness(0, 0, 0, 13);
+                size.Margin = new Thickness(0, 0, 0, 14);
                 heroContents.Children.Add(size);
             }
+            // Formats in this file, as badges, once the container has been read.
+            heroBadges = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 28, Margin = new Thickness(0, 0, 0, 22) };
+            heroContents.Children.Add(heroBadges);
             var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
             play = Cinema.Button("", "PillButton", delegate {
                 Start(movie, false);
             });
-            play.Content = Cinema.Label("play", IsPlaying(movie) ? "Show Player" : "Play MKV", Brushes.Black);
+            play.Content = Cinema.Label("play", IsPlaying(movie) ? "Show Player" : "Play MKV", Cinema.Color("#1A1408"));
             play.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
             actions.Children.Add(play);
             pin = Cinema.Button("", "CircleButton", delegate {
                 pinned = pinned == null ? movie : null;
-                pin.ToolTip = pinned == null ? "Pin Details" : "Unpin Details";
-                pin.Background = pinned == null ? Cinema.Color("#12FFFFFF") : Cinema.Color("#30F7E0C2");
+                pin.ToolTip = pinned == null ? "Pin details" : "Unpin details";
+                pin.Background = pinned == null ? Cinema.Color("#14FFFFFF") : Cinema.Color("#30F7E0C2");
                 ScheduleInspection();
             });
-            pin.Content = Cinema.Icon("pin", 16, Cinema.Ink);
-            pin.ToolTip = pinned == null ? "Pin Details" : "Unpin Details";
-            pin.Margin = new Thickness(11, 0, 0, 0);
+            pin.Content = Cinema.Icon("pin", 18, Cinema.Ink);
+            System.Windows.Automation.AutomationProperties.SetName(pin, "Pin details");
+            pin.ToolTip = pinned == null ? "Pin details" : "Unpin details";
+            pin.Margin = new Thickness(12, 0, 0, 0);
             actions.Children.Add(pin);
             heroContents.Children.Add(actions);
-            var hero = new Border { CornerRadius = new CornerRadius(19), BorderBrush = Cinema.Edge, BorderThickness = new Thickness(1), Child = heroContents, Margin = new Thickness(0, 0, 0, 23), Background = new RadialGradientBrush(System.Windows.Media.Color.FromRgb(46, 43, 37), System.Windows.Media.Color.FromRgb(16, 17, 18)) { Center = new Point(.5, 0), GradientOrigin = new Point(.5, 0), RadiusX = .9, RadiusY = 1.5, ColorInterpolationMode = ColorInterpolationMode.SRgbLinearInterpolation } };
+            var hero = new Border { CornerRadius = new CornerRadius(19), BorderBrush = Cinema.Edge, BorderThickness = new Thickness(1), Child = heroContents, Margin = new Thickness(0, 0, 0, 28), Background = new RadialGradientBrush(System.Windows.Media.Color.FromRgb(46, 43, 37), System.Windows.Media.Color.FromRgb(16, 17, 18)) { Center = new Point(.5, 0), GradientOrigin = new Point(.5, 0), RadiusX = .9, RadiusY = 1.5, ColorInterpolationMode = ColorInterpolationMode.SRgbLinearInterpolation } };
             details.Children.Add(hero);
-            var pathHeading = Cinema.Text("Playback path", 21, Cinema.Ink);
-            pathHeading.FontWeight = FontWeights.SemiBold;
+            var pathHeading = Cinema.Role("Playback path", "title");
             pathHeading.HorizontalAlignment = HorizontalAlignment.Center;
             details.Children.Add(pathHeading);
-            pathCaption = Cinema.Text("Estimated from file headers", 11, Cinema.Muted);
+            pathCaption = Cinema.Role("Estimated from file headers", "caption");
             pathCaption.HorizontalAlignment = HorizontalAlignment.Center;
-            pathCaption.Margin = new Thickness(0, 4, 0, 17);
+            pathCaption.Margin = new Thickness(0, 4, 0, 20);
             details.Children.Add(pathCaption);
-            inspectionNotice = Cinema.Text(demo ? "Sample details" : "Inspecting container…", 12, Cinema.Muted);
+            inspectionNotice = Cinema.Role(demo ? "Sample details" : "Inspecting container…", "caption");
             inspectionNotice.HorizontalAlignment = HorizontalAlignment.Center;
+            inspectionNotice.Margin = new Thickness(0, 0, 0, 12);
             details.Children.Add(inspectionNotice);
             details.Children.Add(Flow("Picture", "display", out pictureSource, out pictureInfo, out pictureProcessing, out pictureProcessingInfo, out pictureDevice, out pictureDeviceInfo));
             details.Children.Add(Flow("Sound", "speaker", out soundSource, out soundInfo, out soundProcessing, out soundProcessingInfo, out soundDevice, out soundDeviceInfo));
@@ -451,11 +466,14 @@ namespace CineAdapt.Windows {
             BuildSourceDetails(movie);
         }
         FrameworkElement Flow(string label, string icon, out TextBlock a, out TextBlock ad, out TextBlock b, out TextBlock bd, out TextBlock c, out TextBlock cd) {
-            var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 17) };
-            stack.Children.Add(Cinema.Label(icon, label, Cinema.Gold));
-            var row = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+            var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 24) };
+            var heading = Cinema.Label(icon, label, Cinema.Gold);
+            ((TextBlock)heading.Children[1]).FontSize = 15;
+            ((TextBlock)heading.Children[1]).FontWeight = FontWeights.SemiBold;
+            stack.Children.Add(heading);
+            var row = new Grid { Margin = new Thickness(0, 12, 0, 0) };
             for (int i = 0; i < 5; i++)
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = i % 2 == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(27) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = i % 2 == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(28) });
             var left = Node("SOURCE", false, out a, out ad);
             var middle = Node("PLANNED", true, out b, out bd);
             var right = Node("DEVICE", false, out c, out cd);
@@ -466,29 +484,44 @@ namespace CineAdapt.Windows {
             row.Children.Add(middle);
             row.Children.Add(right);
             foreach (int column in new[] { 1, 3 }) {
-                var arrow = Cinema.Text("›", 19, Cinema.Color("#55FFFFFF"));
+                var arrow = Cinema.Text("›", 20, Cinema.Color("#66FFFFFF"));
                 arrow.HorizontalAlignment = HorizontalAlignment.Center;
-                arrow.Margin = new Thickness(0, 22, 0, 0);
+                arrow.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(arrow, column);
                 row.Children.Add(arrow);
             }
             stack.Children.Add(row);
             return stack;
         }
+        // One stage of the path: overline label, a badge row (formats), the main fact, then one muted detail line.
         Border Node(string label, bool emphasis, out TextBlock title, out TextBlock detail) {
             var stack = new StackPanel();
-            var caption = Cinema.Text(label, 10, emphasis ? Cinema.Gold : Cinema.Muted);
-            caption.FontWeight = FontWeights.SemiBold;
-            caption.Margin = new Thickness(0, 0, 0, 5);
+            var caption = Cinema.Role(label, "overline");
+            if (emphasis) caption.Foreground = Cinema.Gold;
+            caption.Margin = new Thickness(0, 0, 0, 10);
             stack.Children.Add(caption);
+            var badges = new StackPanel { Orientation = Orientation.Horizontal, MinHeight = 26, Margin = new Thickness(0, 0, 0, 10), Visibility = Visibility.Collapsed };
+            stack.Children.Add(badges);
             title = Cinema.Text("—", 13, Cinema.Ink);
             title.Tag = caption;
-            title.FontWeight = FontWeights.Medium;
+            title.FontWeight = FontWeights.SemiBold;
+            nodeBadges[title] = badges;
             stack.Children.Add(title);
-            detail = Cinema.Text("", 11, Cinema.Muted);
+            detail = Cinema.Text("", 12, Cinema.Muted);
             detail.Margin = new Thickness(0, 4, 0, 0);
             stack.Children.Add(detail);
-            return new Border { Child = stack, CornerRadius = new CornerRadius(9), Padding = new Thickness(10), MinHeight = 85, Background = Cinema.Color(emphasis ? "#17F7E0C2" : "#0BFFFFFF"), BorderBrush = Cinema.Color(emphasis ? "#38F7E0C2" : "#12FFFFFF"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top };
+            return new Border { Child = stack, CornerRadius = new CornerRadius(12), Padding = new Thickness(14), MinHeight = 120, Background = Cinema.Color(emphasis ? "#17F7E0C2" : "#0DFFFFFF"), BorderBrush = Cinema.Color(emphasis ? "#38F7E0C2" : "#14FFFFFF"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top };
+        }
+        void ShowBadges(TextBlock node, string[] keys, double height) {
+            StackPanel host;
+            if (!nodeBadges.TryGetValue(node, out host)) return;
+            host.Children.Clear();
+            host.Visibility = keys.Length > 0 ? Visibility.Visible : Visibility.Collapsed; // no empty gap where a stage has no format
+            foreach (string key in keys.Take(3)) {
+                var badge = Badges.Create(key, height);
+                badge.Margin = new Thickness(host.Children.Count == 0 ? 0 : 6, 0, 0, 0);
+                host.Children.Add(badge);
+            }
         }
         bool IsPlaying(Movie movie) {
             return player != null && !player.IsDisposed && player.MoviePath == movie.Path && player.CurrentBackend != null;
@@ -506,7 +539,23 @@ namespace CineAdapt.Windows {
             pathCaption.Text = live ? "Current playback" : "Estimated from file headers";
             pathCaption.Foreground = live ? Cinema.Gold : Cinema.Muted;
             ((TextBlock)pictureProcessing.Tag).Text = ((TextBlock)soundProcessing.Tag).Text = live ? "TO SYSTEM" : "PLANNED";
-            pictureSource.Text = info.Picture;
+            pictureSource.Text = info.PictureCore ?? info.Picture;
+            ShowBadges(pictureSource, info.PictureBadges, 26);
+            ShowBadges(pictureProcessing, new string[0], 26);
+            ShowBadges(pictureDevice, new string[0], 26);
+            ShowBadges(soundSource, info.SoundBadges, 26);
+            bool sentAsIs = live && info.AudioDelivery != null && info.AudioDelivery.StartsWith("Compressed", StringComparison.Ordinal);
+            ShowBadges(soundProcessing, sentAsIs ? info.SoundBadges : new[] { "text:PCM" }, 26);
+            ShowBadges(soundDevice, new string[0], 26);
+            // Hero badges: the formats in this file.
+            if (heroBadges != null) {
+                heroBadges.Children.Clear();
+                foreach (string key in info.PictureBadges.Concat(info.SoundBadges).Take(6)) {
+                    var badge = Badges.Create(key, 26);
+                    badge.Margin = new Thickness(heroBadges.Children.Count == 0 ? 0 : 8, 0, 0, 0);
+                    heroBadges.Children.Add(badge);
+                }
+            }
             pictureInfo.Text = info.PictureDetail ?? "";
             pictureProcessing.Text = live ? info.VideoDelivery : info.Picture.Contains("PQ") || info.Picture.Contains("Dolby") ? display.Hdr ? "HDR presentation requested" : "SDR tone mapping" : "Hardware decode preferred";
             pictureProcessingInfo.Text = live ? info.VideoDetail : "Source color and decoder checked during playback";
@@ -518,9 +567,9 @@ namespace CineAdapt.Windows {
             soundProcessingInfo.Text = live ? info.AudioDetail : "Layout and rate checked when playback starts";
             soundDevice.Text = audio.Name;
             soundDeviceInfo.Text = audio.Channels > 0 ? audio.Channels + " device channels · " + (audio.Rate / 1000.0).ToString("0.###") + " kHz" : "Audio format unavailable";
-            play.Content = Cinema.Label(live ? "display" : "play", live ? "Show Player" : "Play MKV", Brushes.Black);
-            pin.ToolTip = pinned == null ? "Pin Details" : "Unpin Details";
-            pin.Background = Cinema.Color(pinned == null ? "#12FFFFFF" : "#30F7E0C2");
+            play.Content = Cinema.Label(live ? "display" : "play", live ? "Show Player" : "Play MKV", Cinema.Color("#1A1408"));
+            pin.ToolTip = pinned == null ? "Pin details" : "Unpin details";
+            pin.Background = Cinema.Color(pinned == null ? "#14FFFFFF" : "#30F7E0C2");
             string signature = live + "/" + info.Sound + "/" + info.AudioDelivery;
             if (signature != formatSignature) {
                 formatSignature = signature;
@@ -532,8 +581,7 @@ namespace CineAdapt.Windows {
             bool live = displayed != null && IsPlaying(displayed);
             var data = live ? SourcePresentation.From(player.CurrentBackend) : source;
             if (data != null && data.AudioTrackDescriptions.Length > 0) {
-                var heading = Cinema.Text("Tracks in this file", 11, Cinema.Muted);
-                heading.FontWeight = FontWeights.SemiBold;
+                var heading = Cinema.Role("Tracks in this file", "overline");
                 heading.Margin = new Thickness(0, 0, 0, 6);
                 content.Children.Add(heading);
                 foreach (string description in data.AudioTrackDescriptions) {
@@ -549,21 +597,37 @@ namespace CineAdapt.Windows {
             var table = new Grid();
             for (int i = 0; i < 3; i++)
                 table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var badgeKeys = new Dictionary<string, string[]> {
+                { "FLAC", new[] { "text:FLAC" } }, { "AAC", new[] { "text:AAC" } }, { "Dolby Digital (AC-3)", new[] { FormatBadges.DolbyDigital } }, { "Dolby Digital Plus (E-AC-3)", new[] { FormatBadges.DolbyDigitalPlus } },
+                { "Dolby Digital Plus with Atmos (JOC)", new[] { FormatBadges.DolbyDigitalPlus, FormatBadges.DolbyAtmos } }, { "Dolby TrueHD", new[] { FormatBadges.DolbyTrueHd } }, { "Dolby TrueHD with Atmos", new[] { FormatBadges.DolbyTrueHd, FormatBadges.DolbyAtmos } },
+                { "DTS family", new[] { FormatBadges.Dts } }, { "DTS-HD Master Audio", new[] { FormatBadges.DtsHdMa } }, { "DTS:X (DTS-HD MA)", new[] { FormatBadges.DtsX } }, { "PCM, Opus, Vorbis, MP3", new[] { "text:PCM", "text:OPUS", "text:MP3" } }, { "Dolby AC-4", new[] { "text:AC-4" } } };
             for (int r = 0; r < formats.Length; r++) {
                 table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 for (int c = 0; c < 3; c++) {
                     string value = formats[r][c];
                     bool active = data != null && live && data.Sound == value;
                     bool header = data != null && data.HeaderFormats.Contains(value);
-                    if (c == 0 && r > 0)
-                        value += active ? "\n▶ Active track" : header ? "\nFile header" : "";
-                    var text = Cinema.Text(value, 11, active ? Cinema.Gold : Cinema.Muted);
-                    text.Margin = new Thickness(0, 0, 12, 10);
-                    if (r == 0)
-                        text.FontWeight = FontWeights.SemiBold;
-                    Grid.SetRow(text, r);
-                    Grid.SetColumn(text, c);
-                    table.Children.Add(text);
+                    FrameworkElement cell;
+                    if (c == 0 && r > 0 && badgeKeys.ContainsKey(value)) {
+                        // The first column is the format badge, so formats are matched by shape; the marker says whether this file has it.
+                        var stack = new StackPanel();
+                        stack.Children.Add(BadgeStrip.Of(badgeKeys[value], 24));
+                        if (active || header) {
+                            var marker = Cinema.Text(active ? "▶ Active track" : "In this file", 11, active ? Cinema.Gold : Cinema.Muted);
+                            marker.Margin = new Thickness(0, 5, 0, 0);
+                            stack.Children.Add(marker);
+                        }
+                        cell = stack;
+                    } else {
+                        var text = Cinema.Text(value, 12, Cinema.Muted);
+                        if (r == 0) { text.FontSize = 11; text.FontWeight = FontWeights.SemiBold; text.Text = value.ToUpperInvariant(); }
+                        cell = text;
+                    }
+                    cell.Margin = new Thickness(0, 0, 12, r == 0 ? 8 : 14);
+                    cell.VerticalAlignment = VerticalAlignment.Top;
+                    Grid.SetRow(cell, r);
+                    Grid.SetColumn(cell, c);
+                    table.Children.Add(cell);
                 }
             }
             content.Children.Add(table);
@@ -633,6 +697,11 @@ namespace CineAdapt.Windows {
             entries = new List<LibraryEntry> { new LibraryEntry { Movie = new Movie { Name = "HDR10 reference", Path = "sample-hdr" } }, new LibraryEntry { Movie = new Movie { Name = "Dolby Vision reference", Path = "sample-dv" } } };
             Refilter();
             list.SelectedIndex = 0;
+        }
+        internal void ReviewMovie(string path) {
+            if (!File.Exists(path)) return;
+            AddMovie(path);
+            Start(false);
         }
         internal async void ReviewFixture() {
             AddMovie(System.IO.Path.Combine(Runtime.Root, "fixtures", "codecs.mkv"));

@@ -152,6 +152,27 @@ Not covered: plain DTS core and PCM (Sound = PCM). **Receiver side:** the user r
 
 Not fixed (not a code fault): the HDMI audio endpoint "Mi TV (NVIDIA High Definition Audio)" is currently inactive in Windows (the app is correctly using channel PCM on the laptop speakers), and the Odyssey file is truncated. The seek fixes above were verified on the Odyssey without the HDMI route; the TrueHD track-switch retry has not been re-verified since the endpoint went inactive.
 
+## 9h. UI redesign: design system, transport bar, format badges
+
+User feedback: the seek bar was hard to grab, the pill was stretched, text had no hierarchy and was crammed, and format names should be logos.
+
+**Root cause of "I have to drag the seek bar":** two bugs. (1) The slider template drew a 3 px line and only that line took clicks. (2) WPF's slider marks a click as handled after moving the handle, so the code that committed the seek (`PreviewMouseLeftButtonDown/Up` with plain `+=`) never ran; a click moved the handle but never seeked. Both fixed; verified by clicking 11 px off the line on a real file (seeked to 1:38:46 at mid-bar).
+
+| Area | Change |
+|---|---|
+| Rules (header of `Styles.xaml`) | 44 px minimum targets (seek hit area 32 px); one type scale (display 30 / title 22 / headline 15 / body 13 / caption 12 / overline 11); contrast ≥ 4.5:1 (Muted lightened to `#A2A2A9`); hover, pressed, disabled and a visible 2 px keyboard-focus ring on every control; colour is never the only signal; every badge has a tooltip and automation name. |
+| Transport bar | Full-width bottom scrim instead of a floating stretched pill. Layout: status chip (only when needed), seek row (fixed-width times so nothing shifts), then controls: format badges left, back/play/forward centred (play is one dominant 56 px filled button), settings and full screen right. Hover over the bar shows the time under the pointer. Bar height is read after layout (the old code placed it from a stale height). |
+| Seek bar | Rail 4 px growing to 8 px on hover, 12 to 16 px handle, focus ring, click anywhere to seek. |
+| Settings panel | Header, then a summary card (picture badges, sound source badges to output badge, one quiet caption each), then labelled sections (picture mode, audio output, audio track, subtitles, chapters), then preferences. The long Dolby Vision explanation is one sentence with the full text in a tooltip. Channel PCM objects-omitted warning only when it applies. |
+| Badges (`Badges.cs`, `FormatBadges.cs`) | Dolby Digital, Digital Plus, TrueHD, Atmos, Vision; DTS, DTS-HD MA/HRA, DTS:X; HDR10, HLG; plain outlined labels for the rest (4K, SDR, FLAC, PCM...). Used in the player bar, settings panel, audio track menu, library hero, playback-path stages and the audio-format lookup table. Atmos/Vision/HDR10 badges are shown only from container/decoder evidence. Bar badges drop least-informative first when the bar is narrow. |
+| Audio and subtitle menus | Audio rows: badges, then language name and layout. Subtitle rows: authored title (SDH, regional) or language, plus format. |
+| Library | Single-voice hero (title, size, badge row, one Play pill), type scale applied, playback-path stages show badge, main fact, one muted detail; empty stages no longer leave gaps; empty state has a one-line explanation. |
+| Dev aid | `CineAdapt.exe --review-movie <file>` opens a movie directly (same path as Open Movie). |
+
+**Logos: honest limit.** The marks are CineAdapt's own vector approximations (double-D from two half discs, outlined type). They are not the official Dolby or DTS artwork, which is licensed and which I did not download. Licensed artwork placed at `<runtime>adges\<key>.png` (for example `dolby-atmos.png`; keys are in `FormatBadges`) is used instead of the drawn mark (size-capped, decode failure falls back to the drawn mark).
+
+Tests: self-test 103/103 (six new checks: badge mapping incl. Atmos only from an explicit profile, picture badges, language names, subtitle/audio labels, badge names). Visual checks on `--review-movie` (4K Dolby Vision file), the sample library and the empty library. Not done: a screen-reader pass, and a full-screen/ultra-wide layout review.
+
 ## 10. What remains and why it was not done
 
 | Item | Blocker |

@@ -10,6 +10,11 @@ namespace CineAdapt.Core {
         internal IReadOnlyList<MediaTrack> Tracks = new MediaTrack[0]; internal string Picture = "Inspecting container…", Sound = "Audio tracks", PictureDetail, SoundDetail;
         internal string[] AudioTrackDescriptions = new string[0], HeaderFormats = new string[0];
         internal string SourceDetails = "", VideoDelivery, AudioDelivery, VideoDetail, AudioDetail;
+        internal string PictureNoteShort;
+        // codec · size · depth without the HDR words (the badges carry those).
+        internal string PictureCore;
+        // Badge keys (FormatBadges) for what the file contains: picture, and the selected (or only) audio track.
+        internal string[] PictureBadges = new string[0], SoundBadges = new string[0];
         // Set when the container declares Dolby Vision. PictureNote says what this player does with it.
         internal string PictureNote; internal bool PictureNoteIsLoss;
         // Unreported readings read "Unavailable", never a guess.
@@ -35,17 +40,21 @@ namespace CineAdapt.Core {
                 string gamma = Text(parameters == null ? null : parameters.Gamma);
                 string pixel = Text(parameters == null ? null : parameters.PixelFormat);
                 string depth = pixel.IndexOf("10", StringComparison.Ordinal) >= 0 ? "10-bit" : pixel == "nv12" || pixel == "yuv420p" ? "8-bit" : "";
+                state.PictureCore = state.Picture + (depth.Length > 0 ? " · " + depth : "");
                 state.Picture += (depth.Length > 0 ? " · " + depth : "") + (gamma == "pq" ? " · PQ" : gamma == "hlg" ? " · HLG" : "");
                 if (video.DolbyVisionProfile > 0) {
                     state.Picture += " · Dolby Vision P" + video.DolbyVisionProfile;
                     bool loss;
                     state.PictureNote = DolbyVisionNote(video.DolbyVisionProfile, out loss);
+                    state.PictureNoteShort = DolbyVisionNoteShort(video.DolbyVisionProfile);
                     state.PictureNoteIsLoss = loss;
                 }
+                state.PictureBadges = FormatBadges.Picture(video, parameters == null ? null : parameters.Gamma);
                 state.PictureDetail = video.FramesPerSecond > 0 ? video.FramesPerSecond.ToString("0.###") + " fps nominal" : null;
             }
             MediaTrack selected = audio.FirstOrDefault(t => backend.AudioTrackId == t.Id);
             MediaTrack source = selected ?? (audio.Length == 1 ? audio[0] : null);
+            if (source != null) state.SoundBadges = FormatBadges.Audio(source);
             state.Sound = source == null ? audio.Length + " audio tracks" : Codec(Text(source.Codec));
             if (source != null && SourceCodec(source) != state.Sound)
                 state.SoundDetail = SourceCodec(source) + " in source; output shown separately";
@@ -63,6 +72,10 @@ namespace CineAdapt.Core {
             state.AudioDetail = "Receiver rendering unverified";
             return state;
         }
+        // One short sentence for the settings panel; DolbyVisionNote carries the full explanation.
+        internal static string DolbyVisionNoteShort(int profile) {
+            return "Dolby Vision can't be signalled to a display on Windows; HDR10 or SDR is sent." + (profile == 7 ? " The Profile 7 enhancement layer is not used." : "");
+        }
         // What this player does with a Dolby Vision source. It never claims Dolby Vision output: Windows gives an
         // mpv-based player no Dolby Vision signalling path, so the output is HDR10 or SDR.
         internal static string DolbyVisionNote(int profile, out bool loss) {
@@ -79,6 +92,46 @@ namespace CineAdapt.Core {
             else if (profile.IndexOf("DTS:X", StringComparison.OrdinalIgnoreCase) >= 0) text += " DTS:X";
             string layout = track.Channels == 8 ? "7.1" : track.Channels == 6 ? "5.1" : track.Channels == 2 ? "stereo" : track.Channels == 1 ? "mono" : track.Channels > 0 ? track.Channels + " ch" : null;
             return text + (layout == null ? "" : " · " + layout) + (track.Language == null ? "" : " · " + track.Language);
+        }
+        static readonly Dictionary<string, string> LanguageNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+            { "en", "English" }, { "eng", "English" }, { "hi", "Hindi" }, { "hin", "Hindi" }, { "ta", "Tamil" }, { "tam", "Tamil" }, { "te", "Telugu" }, { "tel", "Telugu" },
+            { "fr", "French" }, { "fra", "French" }, { "fre", "French" }, { "de", "German" }, { "deu", "German" }, { "ger", "German" }, { "es", "Spanish" }, { "spa", "Spanish" },
+            { "it", "Italian" }, { "ita", "Italian" }, { "pt", "Portuguese" }, { "por", "Portuguese" }, { "ja", "Japanese" }, { "jpn", "Japanese" }, { "ko", "Korean" }, { "kor", "Korean" },
+            { "zh", "Chinese" }, { "zho", "Chinese" }, { "chi", "Chinese" }, { "cmn", "Mandarin" }, { "yue", "Cantonese" }, { "ru", "Russian" }, { "rus", "Russian" }, { "ar", "Arabic" }, { "ara", "Arabic" },
+            { "nl", "Dutch" }, { "nld", "Dutch" }, { "dut", "Dutch" }, { "sv", "Swedish" }, { "swe", "Swedish" }, { "tr", "Turkish" }, { "tur", "Turkish" }, { "und", "Unknown language" }
+        };
+        // A readable language name for a container language tag. Unknown tags are shown as given (upper case), never guessed.
+        internal static string Language(string code) {
+            if (String.IsNullOrWhiteSpace(code)) return null;
+            string key = code.Trim(), name;
+            int dash = key.IndexOf('-');
+            if (LanguageNames.TryGetValue(dash > 0 ? key.Substring(0, dash) : key, out name)) return name;
+            return key.ToUpperInvariant();
+        }
+        static string Layout(int channels) {
+            return channels == 8 ? "7.1" : channels == 6 ? "5.1" : channels == 2 ? "Stereo" : channels == 1 ? "Mono" : channels > 0 ? channels + " ch" : null;
+        }
+        // Audio menu row text next to the badges: language, then layout. The format itself is the badge.
+        internal static string AudioCaption(MediaTrack track) {
+            string language = Language(track.Language), layout = Layout(track.Channels);
+            return String.Join(" · ", new[] { language, layout }.Where(x => x != null));
+        }
+        static string SubtitleFormat(string codec) {
+            switch ((codec ?? "").ToLowerInvariant()) {
+                case "subrip": case "srt": return "SRT";
+                case "ass": case "ssa": return "ASS";
+                case "hdmv_pgs_subtitle": return "PGS";
+                case "dvd_subtitle": return "VobSub";
+                case "webvtt": return "WebVTT";
+                case "": return null;
+                default: return codec.ToUpperInvariant();
+            }
+        }
+        // Subtitle menu row: the authored title when the file has one (it carries SDH/forced/regional notes), otherwise the language.
+        internal static string SubtitleLabel(MediaTrack track) {
+            string name = !String.IsNullOrWhiteSpace(track.Title) ? track.Title.Trim() : Language(track.Language) ?? "Track " + track.Id;
+            string format = SubtitleFormat(track.Codec);
+            return format == null ? name : name + " · " + format;
         }
         internal static string Codec(string codec) {
             switch (codec) {

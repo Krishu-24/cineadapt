@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -275,7 +276,8 @@ namespace CineAdapt.Windows {
     }
     internal sealed class TransportOverlay : Window {
         readonly PlayerWindow player; readonly System.Windows.Controls.Border root; readonly Slider seek; readonly TextBlock status, elapsed, duration, diagnostic;
-        readonly Button toggle; readonly Popup advanced; readonly ComboBox picture, sound, audio, subtitles, chapters;
+        readonly Button toggle; readonly Popup advanced, seekPreview; readonly ComboBox picture, sound, audio, subtitles, chapters;
+        readonly System.Windows.Controls.Border statusChip; readonly TextBlock seekPreviewText; readonly StackPanel badgeHost; string badgeSignature, panelBadgeSignature;
         bool updating, dragging, keepVisible; DateTime motion = DateTime.UtcNow, lastAdvanced = DateTime.MinValue; System.Drawing.Point pointer = Forms.Cursor.Position; string trackSignature, chapterSignature;
         internal TransportOverlay(PlayerWindow player) {
             this.player = player;
@@ -287,6 +289,8 @@ namespace CineAdapt.Windows {
             ShowActivated = false;
             SizeToContent = SizeToContent.Height;
             Width = 820;
+            UseLayoutRounding = true;
+            SnapsToDevicePixels = true;
             FontFamily = new FontFamily("Segoe UI");
             root = (System.Windows.Controls.Border)Cinema.Resource("Transport.xaml");
             Content = root;
@@ -296,12 +300,16 @@ namespace CineAdapt.Windows {
             duration = Find<TextBlock>("Duration");
             diagnostic = Find<TextBlock>("Diagnostics");
             toggle = Find<Button>("Toggle");
+            statusChip = Find<System.Windows.Controls.Border>("StatusChip");
+            seekPreview = Find<Popup>("SeekPreview");
+            seekPreviewText = Find<TextBlock>("SeekPreviewText");
+            badgeHost = Find<StackPanel>("BadgeHost");
             advanced = Find<Popup>("Advanced");
             advanced.PlacementTarget = root;
             Find<Button>("Back").Content = SkipIcon("back");
             Find<Button>("Forward").Content = SkipIcon("forward");
-            Find<Button>("Fullscreen").Content = Cinema.Icon("full", 16, Brushes.White);
-            Find<Button>("AdvancedButton").Content = Cinema.Icon("settings", 16, Brushes.White);
+            Find<Button>("Fullscreen").Content = Cinema.Icon("full", 20, Brushes.White);
+            Find<Button>("AdvancedButton").Content = Cinema.Icon("settings", 20, Brushes.White);
             Find<Button>("Back").Click += async delegate { if (player.CurrentBackend != null) await player.Act(() => player.CurrentBackend.Seek(-10, false)); };
             Find<Button>("Forward").Click += async delegate { if (player.CurrentBackend != null) await player.Act(() => player.CurrentBackend.Seek(10, false)); };
             toggle.Click += async delegate { if (player.CurrentBackend == null) await player.Restart(true); else if (player.CurrentBackend.EndReached) await player.Act(async delegate { await player.CurrentBackend.Seek(0, true); await player.CurrentBackend.SetPaused(false); }); else await player.Act(() => player.CurrentBackend.TogglePause()); };
@@ -314,17 +322,46 @@ namespace CineAdapt.Windows {
             seek.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler(delegate {
                 dragging = true;
             }));
-            seek.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler(async delegate { dragging = false; await CommitSeek(); }));
-            seek.PreviewMouseLeftButtonDown += delegate {
+            seek.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler(async delegate { if (dragging) { dragging = false; await CommitSeek(); } }));
+            // A click anywhere on the bar moves the handle there (IsMoveToPoint) and the slider marks that click as handled, so
+            // plain handlers never see it. These two listen even to handled events: that is what makes a single click seek.
+            seek.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(delegate {
                 dragging = true;
-            };
-            seek.PreviewMouseLeftButtonUp += async delegate { if (dragging) { dragging = false; await CommitSeek(); } };
+            }), true);
+            seek.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(async delegate { if (dragging) { dragging = false; await CommitSeek(); } }), true);
             seek.KeyUp += async delegate { await CommitSeek(); };
+            // Time under the pointer, so a target can be chosen before committing to it.
+            seek.MouseMove += delegate (object sender, System.Windows.Input.MouseEventArgs e) {
+                double x = e.GetPosition(seek).X, usable = Math.Max(1, seek.ActualWidth - 24);
+                double ratio = Math.Max(0, Math.Min(1, (x - 12) / usable));
+                seekPreviewText.Text = Clock(ratio * seek.Maximum);
+                seekPreview.PlacementTarget = seek;
+                seekPreview.HorizontalOffset = x - 32;
+                seekPreview.VerticalOffset = -44;
+                if (seek.IsEnabled && !seekPreview.IsOpen) seekPreview.IsOpen = true;
+            };
+            seek.MouseLeave += delegate { seekPreview.IsOpen = false; };
             picture = Find<ComboBox>("Picture");
             sound = Find<ComboBox>("Sound");
             audio = Find<ComboBox>("Audio");
             subtitles = Find<ComboBox>("Subtitles");
             chapters = Find<ComboBox>("Chapters");
+            // Audio rows lead with the format badge(s), then language and layout.
+            var rowFactory = new FrameworkElementFactory(typeof(StackPanel));
+            rowFactory.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+            var stripFactory = new FrameworkElementFactory(typeof(BadgeStrip));
+            stripFactory.SetValue(BadgeStrip.BadgeHeightProperty, 24.0);
+            stripFactory.SetBinding(BadgeStrip.KeysProperty, new Binding("Keys"));
+            stripFactory.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 12, 0));
+            stripFactory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            var captionFactory = new FrameworkElementFactory(typeof(TextBlock));
+            captionFactory.SetBinding(TextBlock.TextProperty, new Binding("Label"));
+            captionFactory.SetValue(TextBlock.TextWrappingProperty, TextWrapping.NoWrap);
+            captionFactory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            rowFactory.AppendChild(stripFactory);
+            rowFactory.AppendChild(captionFactory);
+            rowFactory.SetBinding(FrameworkElement.ToolTipProperty, new Binding("Tip"));
+            audio.ItemTemplate = new DataTemplate { VisualTree = rowFactory };
             picture.Items.Add(new TrackChoice { Id = PictureMode.Automatic, Label = "Automatic" });
             picture.Items.Add(new TrackChoice { Id = PictureMode.Hdr10Base, Label = "HDR10 Base" });
             picture.Items.Add(new TrackChoice { Id = PictureMode.Sdr, Label = "SDR (Tone Mapped)" });
@@ -363,8 +400,9 @@ namespace CineAdapt.Windows {
         }
         static FrameworkElement SkipIcon(string icon) {
             var grid = new Grid();
-            grid.Children.Add(Cinema.Icon(icon, 22, Brushes.White));
-            var label = Cinema.Text("10", 8, Brushes.White);
+            grid.Children.Add(Cinema.Icon(icon, 26, Brushes.White));
+            var label = Cinema.Text("10", 9, Brushes.White);
+            label.FontWeight = FontWeights.SemiBold;
             label.HorizontalAlignment = HorizontalAlignment.Center;
             label.VerticalAlignment = VerticalAlignment.Center;
             label.Margin = new Thickness(0, 4, 0, 0);
@@ -396,11 +434,13 @@ namespace CineAdapt.Windows {
             System.Drawing.Point origin = player.PointToScreen(System.Drawing.Point.Empty);
             var top = transform.Transform(new System.Windows.Point(origin.X, origin.Y));
             var size = transform.Transform(new System.Windows.Point(player.ClientSize.Width, player.ClientSize.Height));
-            Width = Math.Max(300, Math.Min(820, size.X - 36));
-            Left = top.X + (size.X - Width) / 2;
-            Top = top.Y + size.Y - ActualHeight - 13;
-            advanced.HorizontalOffset = Math.Max(0, root.ActualWidth - 346);
-            Find<ScrollViewer>("AdvancedScroll").MaxHeight = Math.Max(100, Math.Min(650, size.Y - ActualHeight - 74));
+            Width = Math.Max(320, size.X);
+            UpdateLayout(); // the height depends on the width and on what is currently shown; read it after layout, not before
+            Left = top.X;
+            Top = top.Y + size.Y - ActualHeight;
+            advanced.HorizontalOffset = Math.Max(0, root.ActualWidth - 380 - 32);
+            Find<ScrollViewer>("AdvancedScroll").MaxHeight = Math.Max(100, Math.Min(650, size.Y - ActualHeight - 100));
+            badgeHost.Visibility = Width >= 640 ? Visibility.Visible : Visibility.Collapsed;
         }
         async Task CommitSeek() {
             if (!updating && player.CurrentBackend != null)
@@ -449,24 +489,38 @@ namespace CineAdapt.Windows {
                 elapsed.Text = Clock(dragging ? seek.Value : current);
                 duration.Text = Clock(total);
                 seek.IsEnabled = backend != null && !player.Busy && backend.Seekable;
-                toggle.Content = Cinema.Icon(backend == null ? "retry" : paused ? "play" : "pause", 22, Cinema.Gold);
+                if (!seek.IsEnabled) seekPreview.IsOpen = false;
+                UpdateBarBadges(backend);
+                toggle.Content = Cinema.Icon(backend == null ? "retry" : paused ? "play" : "pause", 24, Cinema.Color("#1A1408"));
                 string text = player.Busy ? "Opening movie…" : backend == null ? player.Fallback ?? "Playback unavailable" : backend.Failure ?? player.Fallback;
                 if (backend != null && backend.EndReached)
                     text = "End of available media";
                 if (incomplete)
                     text = "Incomplete file · available " + Clock(total) + " of " + Clock(backend.Duration ?? 0);
                 status.Text = text ?? "";
-                status.Visibility = String.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+                statusChip.Visibility = String.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
                 picture.IsEnabled = sound.IsEnabled = !player.Busy;
                 Find<Button>("Back").IsEnabled = Find<Button>("Forward").IsEnabled = seek.IsEnabled;
                 if (backend != null && advanced.IsOpen && DateTime.UtcNow - lastAdvanced >= TimeSpan.FromMilliseconds(500)) {
                     lastAdvanced = DateTime.UtcNow;
                     RefreshTracks(backend);
                     var source = SourcePresentation.From(backend);
-                    Find<TextBlock>("PictureSummary").Text = source.VideoDelivery + " · " + source.VideoDetail;
+                    // Badges say what the file contains and what is being sent; one quiet line of text under each.
+                    bool bitstream = source.AudioDelivery != null && source.AudioDelivery.StartsWith("Compressed", StringComparison.Ordinal);
+                    string[] soundOut = bitstream ? source.SoundBadges : new[] { "text:PCM" };
+                    string panelSignature = String.Join("|", source.PictureBadges) + "/" + String.Join("|", source.SoundBadges) + "/" + String.Join("|", soundOut);
+                    if (panelSignature != panelBadgeSignature) {
+                        panelBadgeSignature = panelSignature;
+                        Fill(Find<StackPanel>("PictureBadges"), source.PictureBadges, 28);
+                        Fill(Find<StackPanel>("SoundSourceBadges"), source.SoundBadges, 28);
+                        Fill(Find<StackPanel>("SoundOutBadges"), soundOut, 28);
+                    }
+                    Find<TextBlock>("PictureSummary").Text = (source.PictureDetail == null ? "" : source.PictureDetail + " · ") + source.VideoDelivery;
+                    Find<TextBlock>("PictureSummary").ToolTip = source.VideoDetail;
                     var note = Find<TextBlock>("PictureNote");
                     note.Visibility = source.PictureNote == null ? Visibility.Collapsed : Visibility.Visible;
-                    note.Text = source.PictureNote ?? "";
+                    note.Text = source.PictureNoteShort ?? "";
+                    note.ToolTip = source.PictureNote;
                     // Where the Mac offers "Dolby Vision", show why it is absent here instead of hiding the row. Disabled, never selectable.
                     var unavailable = picture.Items.OfType<ComboBoxItem>().FirstOrDefault();
                     if (source.PictureNote != null && unavailable == null)
@@ -474,15 +528,56 @@ namespace CineAdapt.Windows {
                     else if (source.PictureNote == null && unavailable != null)
                         picture.Items.Remove(unavailable);
                     note.Foreground = (Brush)System.Windows.Application.Current.FindResource(source.PictureNoteIsLoss ? "Issue" : "Muted");
-                    Find<TextBlock>("SoundSummary").Text = source.Sound + " → " + source.AudioDelivery;
+                    Find<TextBlock>("SoundSummary").Text = (bitstream ? "Sent unchanged to your receiver" : source.AudioDelivery) + " · " + (source.AudioDetail ?? "");
                     var loss = Find<TextBlock>("Loss");
                     bool objectCodec = source.Sound.Contains("TrueHD") || source.Sound.Contains("DTS") || source.Sound.Contains("E-AC-3");
-                    loss.Visibility = objectCodec ? Visibility.Visible : Visibility.Collapsed;
-                    loss.Text = source.AudioDelivery.Contains("PCM") ? "Channel PCM omits any Atmos or DTS:X object presentation." : "Receiver rendering remains unverified.";
+                    loss.Visibility = objectCodec && !bitstream ? Visibility.Visible : Visibility.Collapsed;
+                    loss.Text = "Channel PCM omits any Atmos or DTS:X object presentation.";
                     if (diagnostic.Visibility == Visibility.Visible)
                         diagnostic.Text = player.Display.Summary + "\n" + player.Audio.Summary + "\n" + player.Audio.SpatialSummary + "\nSource cadence: " + SourcePresentation.Reading(backend.ContainerFps) + " fps nominal\nRenderer drops: " + SourcePresentation.Reading(backend.FramesDropped) + " · Rebuffers: " + backend.Rebuffers + "\nLatest seek: " + backend.LastSeekMilliseconds.ToString("0") + " ms\nBackend A/V offset: " + SourcePresentation.Reading(backend.AvSyncSeconds) + " s\n" + ResourceBudget.Summary + "\nPhysical output and audible sync remain unverified.";
                 }
             } finally { updating = false; }
+        }
+        static void Fill(StackPanel host, string[] keys, double height) {
+            host.Children.Clear();
+            foreach (string key in keys.Take(4)) {
+                var badge = Badges.Create(key, height);
+                badge.Margin = new Thickness(host.Children.Count == 0 ? 0 : 6, 0, 0, 0);
+                host.Children.Add(badge);
+            }
+        }
+        // Formats of the file being played, shown in the bar: picture on the left, a divider, then the selected audio track.
+        void UpdateBarBadges(IPlaybackBackend backend) {
+            if (backend == null) { if (badgeSignature != "") { badgeSignature = ""; badgeHost.Children.Clear(); } return; }
+            var tracks = backend.Tracks;
+            MediaTrack video = tracks.FirstOrDefault(t => t.Kind == TrackKind.Video), sound = tracks.FirstOrDefault(t => t.Kind == TrackKind.Audio && t.Id == backend.AudioTrackId);
+            if (sound == null) { var audioTracks = tracks.Where(t => t.Kind == TrackKind.Audio).ToArray(); if (audioTracks.Length == 1) sound = audioTracks[0]; }
+            VideoFormat parameters = backend.SourceVideo;
+            string[] pictureKeys = FormatBadges.Picture(video, parameters == null ? null : parameters.Gamma), soundKeys = sound == null ? new string[0] : FormatBadges.Audio(sound);
+            // Room on the left of the centred transport cluster (padding 64 + cluster 172); drop picture badges first, then audio, until they fit.
+            double room = Math.Max(0, (ActualWidth - 64 - 172) / 2 - 12);
+            var picture = pictureKeys.Take(3).ToList(); var audioKeys = soundKeys.Take(2).ToList();
+            Func<double> used = delegate {
+                double total = 0;
+                foreach (string key in picture.Concat(audioKeys)) { var b = Badges.Create(key, 24); b.Measure(new System.Windows.Size(Double.PositiveInfinity, 24)); total += b.DesiredSize.Width + 6; }
+                return total + (picture.Count > 0 && audioKeys.Count > 0 ? 25 : 0);
+            };
+            // Least informative first: plain text badges (4K, SDR), then HDR10 (implied by Dolby Vision's base layer), then the rest.
+            while ((picture.Count > 0 || audioKeys.Count > 0) && used() > room) {
+                if (picture.Count > 0) { int drop = picture.FindIndex(k => k.StartsWith("text:", StringComparison.Ordinal)); if (drop < 0) drop = picture.IndexOf(FormatBadges.Hdr10); picture.RemoveAt(drop < 0 ? 0 : drop); }
+                else audioKeys.RemoveAt(audioKeys.Count - 1);
+            }
+            string signature = String.Join("|", picture) + "/" + String.Join("|", audioKeys);
+            if (signature == badgeSignature) return;
+            badgeSignature = signature;
+            badgeHost.Children.Clear();
+            foreach (string key in picture) badgeHost.Children.Add(Spaced(Badges.Create(key, 24)));
+            if (picture.Count > 0 && audioKeys.Count > 0) badgeHost.Children.Add(new System.Windows.Controls.Border { Width = 1, Height = 18, Background = Cinema.Color("#40FFFFFF"), Margin = new Thickness(10, 0, 4, 0) });
+            foreach (string key in audioKeys) badgeHost.Children.Add(Spaced(Badges.Create(key, 24)));
+        }
+        FrameworkElement Spaced(FrameworkElement badge) {
+            badge.Margin = new Thickness(badgeHost.Children.Count == 0 ? 0 : 6, 0, 0, 0);
+            return badge;
         }
         void RefreshTracks(IPlaybackBackend backend) {
             var tracks = backend.Tracks;
@@ -494,8 +589,8 @@ namespace CineAdapt.Windows {
                 subtitles.Items.Add(new TrackChoice { Id = "no", Label = "Off" });
                 subtitles.SelectedIndex = 0;
                 foreach (MediaTrack track in tracks.Take(64)) {
-                    string label = "Track " + track.Id + " · " + SourcePresentation.TrackLabel(track);
-                    var choice = new TrackChoice { Id = track.Id, Label = label };
+                    string label = track.Kind == TrackKind.Audio ? SourcePresentation.AudioCaption(track) : SourcePresentation.SubtitleLabel(track);
+                    var choice = new TrackChoice { Id = track.Id, Label = label, Keys = track.Kind == TrackKind.Audio ? String.Join("|", FormatBadges.Audio(track)) : null, Tip = "Track " + track.Id + " · " + SourcePresentation.TrackLabel(track) };
                     if (track.Kind == TrackKind.Audio) {
                         audio.Items.Add(choice);
                         if (backend.AudioTrackId == track.Id)

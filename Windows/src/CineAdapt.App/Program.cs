@@ -27,6 +27,11 @@ namespace CineAdapt.Windows {
                 library.ContentRendered += delegate {
                     library.ReviewFixture();
                 };
+            // Development aid: open one movie directly (the same path the Open Movie dialog takes).
+            if (args.Length == 2 && args[0] == "--review-movie")
+                library.ContentRendered += delegate {
+                    library.ReviewMovie(args[1]);
+                };
             if (args.Length == 1 && args[0] == "--review-library")
                 library.ContentRendered += delegate {
                     library.LoadSamples();
