@@ -277,7 +277,7 @@ namespace CineAdapt.Windows {
     internal sealed class TransportOverlay : Window {
         readonly PlayerWindow player; readonly System.Windows.Controls.Border root; readonly Slider seek; readonly TextBlock status, elapsed, duration, diagnostic;
         readonly Button toggle; readonly Popup advanced, seekPreview; readonly ComboBox picture, sound, audio, subtitles, chapters;
-        readonly System.Windows.Controls.Border statusChip; readonly TextBlock seekPreviewText; readonly StackPanel badgeHost; string badgeSignature, panelBadgeSignature;
+        readonly System.Windows.Controls.Border statusChip; readonly TextBlock seekPreviewText; readonly StackPanel badgeHost; string badgeSignature, panelBadgeSignature, shownToggle, shownFull;
         bool updating, dragging, keepVisible; DateTime motion = DateTime.UtcNow, lastAdvanced = DateTime.MinValue; System.Drawing.Point pointer = Forms.Cursor.Position; string trackSignature, chapterSignature;
         internal TransportOverlay(PlayerWindow player) {
             this.player = player;
@@ -400,12 +400,12 @@ namespace CineAdapt.Windows {
         }
         static FrameworkElement SkipIcon(string icon) {
             var grid = new Grid();
-            grid.Children.Add(Cinema.Icon(icon, 26, Brushes.White));
-            var label = Cinema.Text("10", 9, Brushes.White);
+            grid.Children.Add(Cinema.Icon(icon, 30, Brushes.White));
+            var label = Cinema.Text("10", 10, Brushes.White);
             label.FontWeight = FontWeights.SemiBold;
             label.HorizontalAlignment = HorizontalAlignment.Center;
             label.VerticalAlignment = VerticalAlignment.Center;
-            label.Margin = new Thickness(0, 4, 0, 0);
+            label.Margin = new Thickness(0, 1, 0, 0);
             grid.Children.Add(label);
             return grid;
         }
@@ -491,7 +491,10 @@ namespace CineAdapt.Windows {
                 seek.IsEnabled = backend != null && !player.Busy && backend.Seekable;
                 if (!seek.IsEnabled) seekPreview.IsOpen = false;
                 UpdateBarBadges(backend);
-                toggle.Content = Cinema.Icon(backend == null ? "retry" : paused ? "play" : "pause", 24, Cinema.Color("#1A1408"));
+                string toggleIcon = backend == null ? "retry" : paused ? "play" : "pause";
+                if (toggleIcon != shownToggle) { shownToggle = toggleIcon; toggle.Content = Cinema.Icon(toggleIcon, 26, Cinema.Color("#1A1408")); }
+                string fullIcon = player.Fullscreen ? "exit-full" : "full";
+                if (fullIcon != shownFull) { shownFull = fullIcon; Find<Button>("Fullscreen").Content = Cinema.Icon(fullIcon, 20, Brushes.White); }
                 string text = player.Busy ? "Opening movie…" : backend == null ? player.Fallback ?? "Playback unavailable" : backend.Failure ?? player.Fallback;
                 if (backend != null && backend.EndReached)
                     text = "End of available media";

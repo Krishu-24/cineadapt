@@ -173,6 +173,14 @@ User feedback: the seek bar was hard to grab, the pill was stretched, text had n
 
 Tests: self-test 103/103 (six new checks: badge mapping incl. Atmos only from an explicit profile, picture badges, language names, subtitle/audio labels, badge names). Visual checks on `--review-movie` (4K Dolby Vision file), the sample library and the empty library. Not done: a screen-reader pass, and a full-screen/ultra-wide layout review.
 
+## 9i. Icons and official Dolby logos
+
+User feedback: the icons were wrong, and the drawn Dolby mark was "a bad mimic".
+
+- **Icons:** every icon now uses the Windows icon font (Segoe Fluent Icons), the glyphs Windows itself uses: filled play/pause, rewind/forward with the "10", gear, full screen / exit full screen (switches with state), folder, search, pin (filled when pinned), speaker, display, film, more. Falls back to the earlier outline paths only if the font is missing.
+- **Official Dolby logos:** with the user's approval I downloaded four PNG renderings from Wikimedia Commons into `WindowsBuildadges` (Dolby Atmos, Dolby Digital Plus, Dolby TrueHD, Dolby Vision 2021 logo; 11-18 KB each). They are black on transparent, so the app draws them as a white silhouette through the image's own alpha; the files are not modified. Sources: Commons pages `File:Logo_Dolby_Atmos.svg` (marked public domain), `File:Dolby-Digital-Plus.svg`, `File:Dolby_TrueHD.svg` (page marks it as a possibly trademark-protected logo), `File:Dolby_Vision_2021_logo.svg` (licence not checked). These are trademarks: the files are **not committed** (`WindowsBuild` is git-ignored), so each machine needs its own `badges` folder.
+- **Still drawn, not official:** Dolby Digital (AC-3) and all DTS marks (DTS, DTS-HD MA/HRA, DTS:X). No suitable logo was found on Commons. Supplying `dolby-digital.png`, `dts.png`, `dts-hd-ma.png`, `dts-x.png` (and `dts-hd-hra.png`) in `badges` replaces them. The Dolby double-D gap was briefly widened and reverted at the user's request.
+
 ## 10. What remains and why it was not done
 
 | Item | Blocker |

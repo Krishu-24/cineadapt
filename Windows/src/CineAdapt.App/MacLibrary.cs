@@ -43,7 +43,35 @@ namespace CineAdapt.Windows {
                 default: return Text(value, 13, Ink);
             }
         }
-        internal static System.Windows.Shapes.Path Icon(string name, double size, Brush color) {
+        // Icons come from the Windows icon font (Segoe Fluent Icons), the same glyphs Windows itself uses, so they stay crisp at
+        // any scale and follow the system look. If the font is missing the hand-drawn outline set below is used instead.
+        static readonly FontFamily IconFont = new FontFamily("Segoe Fluent Icons");
+        static readonly bool HasIconFont = Fonts.SystemFontFamilies.Any(f => f.Source == "Segoe Fluent Icons");
+        static string Glyph(string name) {
+            switch (name) {
+                case "play": return "";
+                case "pause": return "";
+                case "folder": return "";
+                case "search": return "";
+                case "pin": return "";
+                case "pin-filled": return "";
+                case "speaker": return "";
+                case "display": return "";
+                case "options": return "";
+                case "settings": return "";
+                case "full": return "";
+                case "exit-full": return "";
+                case "back": case "forward": case "retry": return "";
+                default: return ""; // film
+            }
+        }
+        internal static FrameworkElement Icon(string name, double size, Brush color) {
+            if (!HasIconFont) return PathIcon(name, size, color);
+            var glyph = new TextBlock { Text = Glyph(name), FontFamily = IconFont, FontSize = size, Foreground = color, Width = size * 1.15, Height = size * 1.15, TextAlignment = TextAlignment.Center, LineHeight = size * 1.15, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, TextWrapping = TextWrapping.NoWrap, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, SnapsToDevicePixels = true, Focusable = false };
+            if (name == "forward") { glyph.RenderTransformOrigin = new Point(.5, .5); glyph.RenderTransform = new ScaleTransform(-1, 1); }
+            return glyph;
+        }
+        static System.Windows.Shapes.Path PathIcon(string name, double size, Brush color) {
             string path;
             switch (name) {
                 case "folder":
@@ -435,6 +463,7 @@ namespace CineAdapt.Windows {
                 pinned = pinned == null ? movie : null;
                 pin.ToolTip = pinned == null ? "Pin details" : "Unpin details";
                 pin.Background = pinned == null ? Cinema.Color("#14FFFFFF") : Cinema.Color("#30F7E0C2");
+                pin.Content = Cinema.Icon(pinned == null ? "pin" : "pin-filled", 18, pinned == null ? Cinema.Ink : Cinema.Gold);
                 ScheduleInspection();
             });
             pin.Content = Cinema.Icon("pin", 18, Cinema.Ink);
