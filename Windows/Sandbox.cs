@@ -16,6 +16,15 @@ namespace CineAdapt.Windows {
     internal sealed class SandboxedProcess : IDisposable {
         internal const string ContainerName = "CineAdapt.Windows.Playback.v1";
         internal static Action<string> Trace { get; set; }
+        // PROCESS_CREATION_MITIGATION_POLICY_*: DEP, SEHOP, heap termination, bottom-up and
+        // high-entropy ASLR, strict handle checks, extension points off, CFG, no remote or
+        // low-integrity image loads.
+        internal const ulong HelperMitigations = 0x1UL | 0x4UL | (1UL << 12) | (1UL << 16) | (1UL << 20) | (1UL << 24) | (1UL << 32) | (1UL << 40) | (1UL << 52) | (1UL << 56);
+        // JOB_OBJECT_UILIMIT_*: READ/WRITECLIPBOARD, SYSTEMPARAMETERS, DISPLAYSETTINGS,
+        // GLOBALATOMS, DESKTOP, EXITWINDOWS. HANDLES is added once the video surface no
+        // longer shares a window tree with the broker.
+        internal const uint HelperUiRestrictions = 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x80;
+        internal void Suspend() { if (process != IntPtr.Zero) Native.NtSuspendProcess(process); }
         static void Mark(string stage) { if(Trace!=null) Trace(stage); }
         IntPtr process, job;
         internal FileStream Output;
@@ -86,18 +95,26 @@ namespace CineAdapt.Windows {
                 handles = Marshal.AllocHGlobal(inherited.Count * IntPtr.Size);
                 Marshal.Copy(inherited.ToArray(), 0, handles, inherited.Count);
                 IntPtr size = IntPtr.Zero;
-                Native.InitializeProcThreadAttributeList(IntPtr.Zero, 3, 0, ref size);
+                Native.InitializeProcThreadAttributeList(IntPtr.Zero, 4, 0, ref size);
                 attrs = Marshal.AllocHGlobal(size);
-                Check(Native.InitializeProcThreadAttributeList(attrs, 3, 0, ref size)); initialized = true;
+                Check(Native.InitializeProcThreadAttributeList(attrs, 4, 0, ref size)); initialized = true;
                 Mark("Set process attributes");
                 var capabilities = new Native.SECURITY_CAPABILITIES { AppContainerSid = sid };
                 caps = Marshal.AllocHGlobal(Marshal.SizeOf(capabilities)); Marshal.StructureToPtr(capabilities, caps, false);
                 Check(Native.UpdateProcThreadAttribute(attrs, 0, (IntPtr)0x20009, caps, (IntPtr)Marshal.SizeOf(capabilities), IntPtr.Zero, IntPtr.Zero));
                 Check(Native.UpdateProcThreadAttribute(attrs, 0, (IntPtr)0x20002, handles, (IntPtr)(inherited.Count * IntPtr.Size), IntPtr.Zero, IntPtr.Zero));
                 IntPtr childPolicy = Marshal.AllocHGlobal(4);
+                IntPtr mitigation = Marshal.AllocHGlobal(8);
                 try {
                     Marshal.WriteInt32(childPolicy, 1); // PROCESS_CREATION_CHILD_PROCESS_RESTRICTED
-                    if(build==null) Check(Native.UpdateProcThreadAttribute(attrs, 0, (IntPtr)0x2000e, childPolicy, (IntPtr)4, IntPtr.Zero, IntPtr.Zero));
+                    if(build==null) {
+                        Check(Native.UpdateProcThreadAttribute(attrs, 0, (IntPtr)0x2000e, childPolicy, (IntPtr)4, IntPtr.Zero, IntPtr.Zero));
+                        // Exploit-mitigation baseline for parser/renderer helpers. Dynamic-code
+                        // prohibition, Win32k lockdown and signature-only loading are excluded
+                        // because GPU drivers and the window surface need them.
+                        Marshal.WriteInt64(mitigation, unchecked((long)HelperMitigations));
+                        Check(Native.UpdateProcThreadAttribute(attrs, 0, (IntPtr)0x20007, mitigation, (IntPtr)8, IntPtr.Zero, IntPtr.Zero));
+                    }
                     var startup = new Native.STARTUPINFOEX();
                     startup.Startup.cb = Marshal.SizeOf(startup); startup.Startup.flags = 0x100;
                     startup.Startup.stdin = input; startup.Startup.stdout = outputWrite; startup.Startup.stderr = outputWrite;
@@ -113,7 +130,7 @@ namespace CineAdapt.Windows {
                     var command = new StringBuilder(Quote(executable) + " " + String.Join(" ", arguments.Select(Quote)));
                     Mark("Create suspended process");
                     if(!Native.CreateProcess(executable, command, IntPtr.Zero, IntPtr.Zero, true, 0x00080000 | 0x00000400 | 0x08000000 | 0x00000004, env, Path.GetDirectoryName(executable), ref startup, out pi)) throw new Win32Exception(Marshal.GetLastWin32Error(),"AppContainer process creation failed (Win32 "+Marshal.GetLastWin32Error()+").");
-                } finally { Marshal.FreeHGlobal(childPolicy); }
+                } finally { Marshal.FreeHGlobal(childPolicy); Marshal.FreeHGlobal(mitigation); }
                 result.process = pi.Process; result.Id = (int)pi.ProcessId;
                 Mark("Create job");
                 result.job = Native.CreateJobObject(IntPtr.Zero, null); Check(result.job != IntPtr.Zero);
@@ -124,6 +141,13 @@ namespace CineAdapt.Windows {
                 IntPtr limitPointer = Marshal.AllocHGlobal(Marshal.SizeOf(limits));
                 try { Marshal.StructureToPtr(limits, limitPointer, false); Check(Native.SetInformationJobObject(result.job, 9, limitPointer, (uint)Marshal.SizeOf(limits))); }
                 finally { Marshal.FreeHGlobal(limitPointer); }
+                if(build==null) {
+                    // JobObjectBasicUIRestrictions: no clipboard, system parameters, display
+                    // settings, global atoms, desktop switching or logoff/shutdown.
+                    IntPtr ui = Marshal.AllocHGlobal(4);
+                    try { Marshal.WriteInt32(ui, (int)HelperUiRestrictions); Check(Native.SetInformationJobObject(result.job, 4, ui, 4)); }
+                    finally { Marshal.FreeHGlobal(ui); }
+                }
                 Check(Native.AssignProcessToJobObject(result.job, pi.Process));
                 Mark("Resume process");
                 if (Native.ResumeThread(pi.Thread) == uint.MaxValue) throw new Win32Exception(Marshal.GetLastWin32Error(),"Cannot resume isolated helper.");
@@ -170,6 +194,7 @@ namespace CineAdapt.Windows {
     internal static class Native {
         [DllImport("kernel32.dll")] internal static extern uint SetErrorMode(uint mode);
         [DllImport("kernel32.dll")] internal static extern int WerSetFlags(uint flags);
+        [DllImport("ntdll.dll")] internal static extern int NtSuspendProcess(IntPtr process);
         [StructLayout(LayoutKind.Sequential)] internal struct SECURITY_ATTRIBUTES { public int Length; public IntPtr Descriptor; [MarshalAs(UnmanagedType.Bool)] public bool Inherit; }
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] internal struct STARTUPINFO {
             public int cb; public string reserved, desktop, title; public int x,y,cx,cy,charsX,charsY,fill,flags; public short show, reservedSize; public IntPtr reservedPointer, stdin,stdout,stderr;

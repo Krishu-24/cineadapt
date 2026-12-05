@@ -150,7 +150,7 @@ namespace CineAdapt.Windows {
                 if(!child.Wait(6000)) { child.Kill(); throw new Exception("Isolation probe exceeded deadline."); }
                 string json=output.GetAwaiter().GetResult(); report.AppendLine("Isolation exit: "+child.ExitCode.ToString("x8")+" evidence: "+json);
                 object evidence=Json.Read(json);
-                foreach(string key in new[]{"container","selectedHandleReadable","selectedHandleReadOnly","sourcePathDenied","siblingDenied","outsideWriteDenied","noNetworkCapabilities","connectionAbsent","childDenied"}) Assert(Object.Equals(Json.Get(evidence,key),true),key);
+                foreach(string key in new[]{"container","selectedHandleReadable","selectedHandleReadOnly","sourcePathDenied","siblingDenied","outsideWriteDenied","noNetworkCapabilities","connectionAbsent","childDenied","mitigations","jobUiRestricted"}) Assert(Object.Equals(Json.Get(evidence,key),true),key);
                 Assert(child.ExitCode==0,"all native sandbox denial checks pass");
             }
         }

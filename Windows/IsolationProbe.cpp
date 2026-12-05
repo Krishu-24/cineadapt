@@ -44,7 +44,18 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int) {
     BOOL spawned=CreateProcessW(argv[4],NULL,NULL,NULL,FALSE,CREATE_NO_WINDOW,NULL,NULL,&startup,&process);
     DWORD childError=GetLastError(); bool childDenied=!spawned&&(childError==ERROR_CHILD_PROCESS_BLOCKED||childError==ERROR_ACCESS_DISABLED_BY_POLICY||childError==ERROR_ACCESS_DENIED);
     if(spawned) { TerminateProcess(process.hProcess,1); CloseHandle(process.hThread); CloseHandle(process.hProcess); }
-    char json[1024]; int length=sprintf_s(json,"{\"container\":%s,\"selectedHandleReadable\":%s,\"selectedHandleReadOnly\":%s,\"sourcePathDenied\":%s,\"siblingDenied\":%s,\"outsideWriteDenied\":%s,\"noNetworkCapabilities\":%s,\"connectionAbsent\":%s,\"networkAccessDeniedError\":%s,\"networkError\":%d,\"childDenied\":%s,\"childError\":%lu}\n",isolated?"true":"false",read?"true":"false",readOnly?"true":"false",sourceDenied?"true":"false",siblingDenied?"true":"false",writeDenied?"true":"false",noNetworkCapabilities?"true":"false",connectionAbsent?"true":"false",networkDenied?"true":"false",networkError,childDenied?"true":"false",childError);
+    // Applied exploit mitigations and job UI limits, read back from the live process.
+    PROCESS_MITIGATION_DEP_POLICY dep={}; PROCESS_MITIGATION_ASLR_POLICY aslr={}; PROCESS_MITIGATION_STRICT_HANDLE_CHECK_POLICY strict={};
+    PROCESS_MITIGATION_EXTENSION_POINT_DISABLE_POLICY extension={}; PROCESS_MITIGATION_CONTROL_FLOW_GUARD_POLICY cfg={}; PROCESS_MITIGATION_IMAGE_LOAD_POLICY image={};
+    bool mitigations=GetProcessMitigationPolicy(GetCurrentProcess(),ProcessDEPPolicy,&dep,sizeof(dep))&&dep.Enable
+        &&GetProcessMitigationPolicy(GetCurrentProcess(),ProcessASLRPolicy,&aslr,sizeof(aslr))&&aslr.EnableBottomUpRandomization&&aslr.EnableHighEntropy
+        &&GetProcessMitigationPolicy(GetCurrentProcess(),ProcessStrictHandleCheckPolicy,&strict,sizeof(strict))&&strict.RaiseExceptionOnInvalidHandleReference
+        &&GetProcessMitigationPolicy(GetCurrentProcess(),ProcessExtensionPointDisablePolicy,&extension,sizeof(extension))&&extension.DisableExtensionPoints
+        &&GetProcessMitigationPolicy(GetCurrentProcess(),ProcessControlFlowGuardPolicy,&cfg,sizeof(cfg))&&cfg.EnableControlFlowGuard
+        &&GetProcessMitigationPolicy(GetCurrentProcess(),ProcessImageLoadPolicy,&image,sizeof(image))&&image.NoRemoteImages&&image.NoLowMandatoryLabelImages;
+    JOBOBJECT_BASIC_UI_RESTRICTIONS ui={}; DWORD uiBytes=0; const DWORD expectedUi=0xFE;
+    bool jobUi=QueryInformationJobObject(NULL,JobObjectBasicUIRestrictions,&ui,sizeof(ui),&uiBytes)&&(ui.UIRestrictionsClass&expectedUi)==expectedUi;
+    char json[2048]; int length=sprintf_s(json,"{\"mitigations\":%s,\"jobUiRestricted\":%s,\"container\":%s,\"selectedHandleReadable\":%s,\"selectedHandleReadOnly\":%s,\"sourcePathDenied\":%s,\"siblingDenied\":%s,\"outsideWriteDenied\":%s,\"noNetworkCapabilities\":%s,\"connectionAbsent\":%s,\"networkAccessDeniedError\":%s,\"networkError\":%d,\"childDenied\":%s,\"childError\":%lu}\n",mitigations?"true":"false",jobUi?"true":"false",isolated?"true":"false",read?"true":"false",readOnly?"true":"false",sourceDenied?"true":"false",siblingDenied?"true":"false",writeDenied?"true":"false",noNetworkCapabilities?"true":"false",connectionAbsent?"true":"false",networkDenied?"true":"false",networkError,childDenied?"true":"false",childError);
     WriteFile(GetStdHandle(STD_OUTPUT_HANDLE),json,length,&written,NULL); LocalFree(argv);
-    return isolated&&read&&readOnly&&sourceDenied&&siblingDenied&&writeDenied&&noNetworkCapabilities&&connectionAbsent&&childDenied ? 0 : 1;
+    return isolated&&read&&readOnly&&sourceDenied&&siblingDenied&&writeDenied&&noNetworkCapabilities&&connectionAbsent&&childDenied&&mitigations&&jobUi ? 0 : 1;
 }
