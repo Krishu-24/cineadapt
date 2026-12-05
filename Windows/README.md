@@ -63,8 +63,11 @@ The visible H.264 fixture showed the test pattern in the attached player, with c
 
 ```powershell
 .\WindowsBuild\CineAdapt.Checks.exe new-runtime-key D:\keys        # private key (current user only) + public key text; keep the key off this machine
-.\Windowsuild.ps1 -RuntimePublicKey (Get-Content D:\keysuntime-public-key.txt)
-.\WindowsBuild\CineAdapt.Checks.exe sign-runtime D:\keysuntime-signing-key.pem   # writes WindowsBuilduntime-lock.sig
+.\Windowsuild.ps1 -RuntimePublicKey (Get-Content D:\keys
+untime-public-key.txt)
+.\WindowsBuild\CineAdapt.Checks.exe sign-runtime D:\keys
+untime-signing-key.pem   # writes WindowsBuild
+untime-lock.sig
 ```
 
 With a key pinned, an unsigned or wrongly signed lock is refused before any component is trusted. Development builds pin no key and do not enforce it. The private key is never stored in the repository. This does not replace an admin-only install location; it closes lock tampering by code that lacks the key.
@@ -114,7 +117,7 @@ The existing `Streaming/TrueHDObjects.rs` bridge compiled to a Windows DLL. The 
 | Dolby Vision 8.1 / HDR10+ | Upstream renderer potential; Windows references/output unverified |
 | Profile 7 FEL reconstruction | Mac Metal code is not ported; enhancement layers must not be claimed preserved |
 | TrueHD object extraction | Separate Windows DLL/probe built and reference-tested; not connected to playback |
-| Fixed speaker/headphone objects | Windows renderer and source-timed integration remain unimplemented |
+| Fixed speaker/headphone objects | Software stereo renderer (`Core/ObjectRenderer.cs`: bed fold, constant-power object pan, parametric headphone ITD, gain/pose ramps) checked numerically and on decoded fixtures. **Not connected to playback**: needs a container demuxer for TrueHD packets and a clock-locked audio output. Not Dolby's renderer, not HRTF binaural; fixtures are near-silent so loudness is unverified |
 | AirPods head tracking | Apple framework integration unavailable on Windows; no equivalent claimed |
 | HDMI bitstream | Policy, driver queries and PCM initialization fallback implemented; receiver test pending |
 | Route changes | Native notifications, debounced snapshots and position-preserving reopen implemented; physical reconnect testing pending |

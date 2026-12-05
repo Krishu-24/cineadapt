@@ -149,7 +149,7 @@ namespace CineAdapt.Core {
             text.AppendLine("\r\nPHYSICAL OUTPUT");
             text.AppendLine("Receiver format, panel luminance/color, audible A/V sync and head tracking: unverified.");
             text.AppendLine("\r\nFIDELITY LIMITS");
-            text.AppendLine("PCM may omit Atmos/DTS:X objects and the Windows mixer may remix/resample. No lossy re-encoding is requested. GPU HDR processing is not certified Dolby Vision or HDR10+ delivery. Profile 7 FEL reconstruction and a Windows TrueHD object renderer are not implemented. Source/decoder metadata is not proof of display consumption.");
+            text.AppendLine("PCM may omit Atmos/DTS:X objects and the Windows mixer may remix/resample. No lossy re-encoding is requested. GPU HDR processing is not certified Dolby Vision or HDR10+ delivery. Profile 7 FEL reconstruction is not implemented. A software TrueHD object renderer exists and is checked offline, but it is not connected to playback: objects are omitted from what you hear. Source/decoder metadata is not proof of display consumption.");
             text.AppendLine("\r\nISOLATION");
             text.AppendLine("AppContainer · no network capabilities · selected read-only file handle · private inherited IPC · child processes blocked · bounded job memory · no playback history");
             return text.ToString();

@@ -5,6 +5,8 @@
 #include <vector>
 #include <algorithm>
 #include "../Streaming/TrueHDObjects.h"
+// The managed renderer parses this exact record size (CineAdapt.Core ObjectBlocks.RecordSize).
+static_assert(sizeof(CAObjectBlock)==13352,"CAObjectBlock layout changed; update ObjectBlocks.RecordSize and offsets");
 int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int) {
     SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX|SEM_NOOPENFILEERRORBOX);
     wchar_t path[32768]; DWORD n=GetModuleFileNameW(NULL,path,32768);
@@ -24,6 +26,8 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int) {
         bytes.insert(bytes.end(),buffer,buffer+count);
     }
     if(bytes.empty()) return 1;
+    // "--blocks": write each decoded block (raw records) to stdout instead of the summary. Output is capped.
+    bool dump=wcsstr(GetCommandLineW(),L"--blocks")!=NULL; const unsigned long long dumpLimit=64ULL*1024*1024; unsigned long long dumped=0;
     void* decoder=create(); if(!decoder) return 5;
     CAObjectBlock block={}; uint64_t frames=0,positions=0,digest=0xcbf29ce484222325ULL,sourceFrame=0; uint16_t lanes=0; int status=0;
     for(size_t offset=0;offset<bytes.size()&&status>=0;offset+=sizeof(buffer)) {
@@ -33,6 +37,11 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int) {
         for(int budget=0;budget<65536;budget++) {
             status=pull(decoder,&block); if(status==0||status<0) break; if(status==2) continue;
             if(block.frames>CA_OBJECT_FRAMES||block.lanes>CA_OBJECT_LANES||!block.lanes||block.events>CA_OBJECT_EVENTS) { status=-100; break; }
+            if(dump) {
+                if(dumped+sizeof(block)>dumpLimit) { status=-101; break; }
+                DWORD wrote=0; if(!WriteFile(GetStdHandle(STD_OUTPUT_HANDLE),&block,sizeof(block),&wrote,NULL)||wrote!=sizeof(block)) { status=-102; break; }
+                dumped+=sizeof(block);
+            }
             sourceFrame=block.start+block.frames; frames+=block.frames; positions+=block.events; lanes=block.lanes;
             for(unsigned frame=0;frame<block.frames;frame++) for(unsigned lane=0;lane<block.lanes;lane++) {
                 uint32_t sample=(uint32_t)block.pcm[frame][lane];
@@ -41,6 +50,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR,int) {
         }
     }
     destroy(decoder); FreeLibrary(library);
+    if(dump) return status>=0&&frames>0 ? 0 : 1;
     char json[512]; int size=sprintf_s(json,"{\"frames\":%llu,\"lanes\":%u,\"positions\":%llu,\"digest\":\"%016llx\",\"status\":%d}\n",frames,lanes,positions,digest,status);
     DWORD written=0; WriteFile(GetStdHandle(STD_OUTPUT_HANDLE),json,size,&written,NULL);
     return status>=0&&frames>0 ? 0 : 1;

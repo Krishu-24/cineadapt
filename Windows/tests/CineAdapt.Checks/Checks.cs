@@ -100,6 +100,12 @@ namespace CineAdapt.Windows {
                             Assert(Json.Number(Json.Get(Json.Read(json), "frames"), 0) > 0, name + " returned decoded object-presentation samples");
                     }
                     if (valid) {
+                        // Decode in the AppContainer helper, validate the block records, render both ways.
+                        var blocks = ObjectDecode.Blocks(source, 8000);
+                        bool rendered;
+                        string summary = ObjectRenderCheck.Describe(blocks, out rendered);
+                        report.AppendLine(name + " rendered: " + summary);
+                        Assert(rendered, name + " decoded blocks render to finite stereo that is silent only when the source is (speakers and headphones)");
                         using (var backend = new MpvBackend()) {
                             ObjectBed(backend, source, name).GetAwaiter().GetResult();
                         }
@@ -113,13 +119,19 @@ namespace CineAdapt.Windows {
             try {
                 await backend.OpenRawTrueHdReference(source, Optimizer.Decide(PictureMode.Automatic, SoundMode.Pcm, new AudioSnapshot()));
             } catch { report.AppendLine("Raw reference warnings: " + backend.HelperLog); throw; }
-            object parameters = await backend.Get("audio-params");
+            // audio-params appears once the decoder has produced its first frame; a 0.1 s fixture can race this read.
+            object parameters = null;
+            for (int attempt = 0; attempt < 20 && parameters == null; attempt++) {
+                try { parameters = await backend.Get("audio-params"); } catch (System.IO.IOException) { await Task.Delay(100); }
+            }
+            if (parameters == null) parameters = await backend.Get("audio-params");
             Assert(Json.Number(Json.Get(parameters, "channel-count"), 0) > 0, name + " also decodes through the Windows channel-PCM fallback");
             report.AppendLine("Fallback parameters: " + Json.Write(parameters));
             report.AppendLine("Detected source tracks: " + Json.Write(backend.Property("track-list")));
         }
         static void Unit() {
             EdidCheck.Verify(Assert);
+            ObjectRenderCheck.Verify(Assert);
             RuntimeSigning.Verify(Assert);
             var inventory = HardwareInventory.Read(); string inventoryText = inventory.Markdown();
             Assert(inventory.Outputs.Count > 0 && inventory.Endpoints.Count > 0 && inventoryText.Contains("## Measured: display outputs") && inventoryText.Contains("## Manual observations"), "hardware baseline reads displays and audio endpoints read-only and renders a run record");
