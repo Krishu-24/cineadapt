@@ -494,7 +494,7 @@ namespace CineAdapt.Windows {
                 subtitles.Items.Add(new TrackChoice { Id = "no", Label = "Off" });
                 subtitles.SelectedIndex = 0;
                 foreach (MediaTrack track in tracks.Take(64)) {
-                    string label = "Track " + track.Id + " · " + SourcePresentation.Codec(SourcePresentation.Text(track.Codec)) + (track.Language == null ? "" : " · " + track.Language);
+                    string label = "Track " + track.Id + " · " + SourcePresentation.TrackLabel(track);
                     var choice = new TrackChoice { Id = track.Id, Label = label };
                     if (track.Kind == TrackKind.Audio) {
                         audio.Items.Add(choice);

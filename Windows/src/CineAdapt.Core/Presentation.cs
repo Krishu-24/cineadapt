@@ -70,6 +70,16 @@ namespace CineAdapt.Core {
             string note = "Dolby Vision profile " + profile + " source. This Windows player cannot signal Dolby Vision to a display: it outputs HDR10 or SDR. " + (profile == 8 ? "Automatic applies the Dolby Vision metadata in the renderer (its reshaping pass was observed on a Profile 8 file; what the display shows is unverified)" : "Automatic lets the renderer use the Dolby Vision metadata (unverified for this profile)") + "; HDR10 Base ignores it.";
             return profile == 7 ? note + " The Profile 7 enhancement layer is not reconstructed." : note;
         }
+        // Audio menu text: codec, object format when the profile says so, channel layout, language. The layout comes from the
+        // demuxer's channel count only (a count is not a speaker map, so unusual counts are shown as "N ch").
+        internal static string TrackLabel(MediaTrack track) {
+            string text = Codec(Text(track.Codec));
+            string profile = track.Profile ?? "";
+            if (profile.IndexOf("Atmos", StringComparison.OrdinalIgnoreCase) >= 0) text += " Atmos";
+            else if (profile.IndexOf("DTS:X", StringComparison.OrdinalIgnoreCase) >= 0) text += " DTS:X";
+            string layout = track.Channels == 8 ? "7.1" : track.Channels == 6 ? "5.1" : track.Channels == 2 ? "stereo" : track.Channels == 1 ? "mono" : track.Channels > 0 ? track.Channels + " ch" : null;
+            return text + (layout == null ? "" : " · " + layout) + (track.Language == null ? "" : " · " + track.Language);
+        }
         internal static string Codec(string codec) {
             switch (codec) {
                 case "h264":

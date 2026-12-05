@@ -116,11 +116,21 @@ Record: `WindowsBuild/hdmi-baseline-connected.md` (git-ignored, kept locally). R
 - **Why the headphones trial was dropped:** it was only a test bench for Windows spatial objects on a laptop with no HDMI route. With the HDMI endpoint now reporting 20 dynamic objects and TrueHD acceptance, the real Atmos routes can be tested directly.
 - `dolby-vision` probe gained an optional display argument (`CineAdapt.Checks.exe dolby-vision <file> [\.\DISPLAYn]`).
 
+## 9e. Laptop → HT-A9 → Mi TV chain: Atmos submission probe and audio labels
+
+**Correction to 9d.** I wrote that the HT-A9 "has no HDMI input". That was wrong: the user confirmed the wiring is Laptop (NVIDIA RTX 5060, HDMI) → Sony HT-A9 HDMI IN → HT-A9 HDMI OUT (eARC) → Mi TV. The "Mi TV" EDID Windows reads is therefore the soundbar's merged/pass-through view of the TV, so the 4K30 / 300 MHz TMDS / no-Dolby-Vision findings describe the whole chain, not the TV alone.
+
+- **New probe** `CineAdapt.Checks.exe audio-passthrough <file> [seconds] [codec]` (`AudioPassthroughCheck.cs`): builds the plan the app would build with Sound = Bitstream on the current display/audio profile, opens the file unmuted (starts at 900 s because a post-open seek fails under exclusive bitstream output), optionally selects the first track with the given codec, waits, then records `current-ao`, decoder, `audio-params`, `audio-out-params`, `audio-exclusive`, A/V sync, dropped frames and helper log to `WindowsBuild/audio-passthrough-check.txt` (git-ignored). Audible: it plays about 20 s.
+- **Observed on the Avatar file (what was *submitted*):** default track 1 (Hindi E-AC-3 5.1, the file's default flag) → `spdif-eac3`, 192 kHz. Track 2 (English TrueHD, profile "Dolby TrueHD + Dolby Atmos", 8 ch) → `spdif-truehd`, 192 kHz, 7.1, WASAPI exclusive, A/V sync ≈ 1e-5 s, 0 dropped frames. So the unchanged TrueHD/Atmos stream reaches the HDMI endpoint.
+- **Not observed:** what the HT-A9 decodes (needs the soundbar's display while track 2 plays). Until the user reports that, this is "submitted", not "receiver-confirmed".
+- **Finding:** with default settings the app plays the file's default track (Hindi DD+), not the Atmos track. Picking tracks is the user's call (language), so I did not change policy. Instead the Audio menu now labels tracks with the object format and layout (`TrackLabel`: e.g. "Track 2 · TrueHD Atmos · 7.1 · en"; Atmos/DTS:X read from the codec profile, layout from the channel count only, odd counts shown as "N ch"). A check covers it (self-test 97/97).
+- **Picture, unchanged and user-side:** the chain is at 4K30 8-bit RGB HDR10. 4K60/10-bit needs the HDMI 2.0 "enhanced" signal format enabled for the HT-A9 input and the Mi TV port; I cannot and did not change device menus. After the user does so, re-run `hdmi-baseline.ps1` to see whether new modes or a Dolby Vision block appear. Nothing here claims Dolby Vision output.
+
 ## 10. What remains and why it was not done
 
 | Item | Blocker |
 |---|---|
-| HDMI baseline on real hardware | Route not connected; needs the user to wire Legion â†’ HT-A9 â†’ Mi TV and fill the TV/receiver rows. Tool is ready (`hdmi-baseline.ps1`). |
+| Receiver-confirmed Atmos / enhanced HDMI mode | Submission of TrueHD Atmos is verified (9e); the HT-A9 decode readout and enabling the enhanced HDMI format on the HT-A9 input and TV port are user-side observations/settings. Then re-run `hdmi-baseline.ps1`. |
 | Admin-only install location | Packaging/installer decision; not a code-only change. |
 | Minimal mpv/FFmpeg build | Needs approval to download source and toolchains (AGENTS.md safety rule 1); large separate effort. |
 | Sandboxing the UI broker | Architectural change (the broker enumerates folders and opens the selected file with the user's rights by design); needs a design review. |

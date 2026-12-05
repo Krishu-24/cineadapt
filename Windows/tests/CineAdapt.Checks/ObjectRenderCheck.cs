@@ -96,6 +96,9 @@ namespace CineAdapt.Windows {
         static void VerifyDolbyVisionReporting(Action<bool, string> assert) {
             var tracks = MpvBackend.ParseTracks(Json.Read("[{\"id\":1,\"type\":\"video\",\"codec\":\"hevc\",\"dolby-vision-profile\":8,\"dolby-vision-level\":6},{\"id\":2,\"type\":\"video\",\"codec\":\"hevc\"}]"));
             assert(tracks.Count == 2 && tracks[0].DolbyVisionProfile == 8 && tracks[0].DolbyVisionLevel == 6 && tracks[1].DolbyVisionProfile == 0, "Dolby Vision profile and level are read from the demuxer's track list, absent means 0");
+            var atmos = new MediaTrack { Codec = "truehd", Profile = "Dolby TrueHD + Dolby Atmos", Channels = 8, Language = "en" };
+            var plain = new MediaTrack { Codec = "eac3", Channels = 6, Language = "hi" };
+            assert(SourcePresentation.TrackLabel(atmos).Contains("Atmos") && SourcePresentation.TrackLabel(atmos).Contains("7.1") && SourcePresentation.TrackLabel(atmos).EndsWith("en") && !SourcePresentation.TrackLabel(plain).Contains("Atmos") && SourcePresentation.TrackLabel(plain).Contains("5.1"), "audio menu labels show Atmos from the codec profile and the channel layout");
             bool loss8, loss7;
             string p8 = SourcePresentation.DolbyVisionNote(8, out loss8), p7 = SourcePresentation.DolbyVisionNote(7, out loss7);
             assert(p8.Contains("cannot signal Dolby Vision") && p8.Contains("HDR10 or SDR") && !loss8, "Dolby Vision 8 note states that only HDR10 or SDR is output and is not flagged as a loss");

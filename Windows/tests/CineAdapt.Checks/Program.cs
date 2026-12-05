@@ -34,12 +34,18 @@ namespace CineAdapt.Windows {
                     if (args.Length == 2 || args.Length == 3)
                         return DolbyVisionCheck.Run(args[1], args.Length == 3 ? args[2] : null);
                     break;
+                case "audio-passthrough":
+                    if (args.Length >= 2) {
+                        int seconds;
+                        return AudioPassthroughCheck.Run(args[1], args.Length >= 3 && Int32.TryParse(args[2], out seconds) && seconds > 0 && seconds <= 120 ? seconds : 20, args.Length == 4 ? args[3] : null);
+                    }
+                    break;
                 case "movies":
                     if (args.Length == 2)
                         return MovieCheck.Run(args[1]);
                     break;
             }
-            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | dolby-vision <file> [display] | new-runtime-key <dir> | sign-runtime <key.pem> | movies <folder>\r\n");
+            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | dolby-vision <file> [display] | audio-passthrough <file> [seconds] [codec] | new-runtime-key <dir> | sign-runtime <key.pem> | movies <folder>\r\n");
             return 2;
         }
     }
