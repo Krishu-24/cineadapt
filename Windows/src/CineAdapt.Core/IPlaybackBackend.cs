@@ -4,10 +4,14 @@ using System.Drawing;
 using System.Threading.Tasks;
 
 namespace CineAdapt.Core {
-    internal enum TrackKind { Video, Audio, Subtitle, Other }
+    internal enum TrackKind {
+        Video, Audio, Subtitle, Other
+    }
 
     // Something the isolated player asked the broker to do (a key or mouse gesture inside the video window).
-    internal enum PlayerAction { None, EnterFullscreen, ExitFullscreen }
+    internal enum PlayerAction {
+        None, EnterFullscreen, ExitFullscreen
+    }
 
     // One stream reported by the backend. Zero / null mean "not reported"; nothing is guessed.
     internal sealed class MediaTrack {
@@ -15,13 +19,19 @@ namespace CineAdapt.Core {
         internal double Width, Height, FramesPerSecond, SampleRate; internal int Channels;
     }
 
-    internal sealed class Chapter { internal double Time; internal string Title; }
+    internal sealed class Chapter {
+        internal double Time; internal string Title;
+    }
 
     // Colour description of a picture stage (source, decoder output, or renderer target).
-    internal sealed class VideoFormat { internal string Primaries, Gamma, Levels, PixelFormat; }
+    internal sealed class VideoFormat {
+        internal string Primaries, Gamma, Levels, PixelFormat;
+    }
 
     // Description of the audio the backend submits to the output.
-    internal sealed class AudioFormat { internal string Channels, Format; internal double SampleRate; }
+    internal sealed class AudioFormat {
+        internal string Channels, Format; internal double SampleRate;
+    }
 
     // The replaceable playback adapter from AGENTS.md ("external mpv first, libmpv or native later").
     // UI, optimizer and diagnostics speak only this contract: no mpv property names, option strings
@@ -31,30 +41,72 @@ namespace CineAdapt.Core {
         Task Open(string path, PlaybackPlan plan, IntPtr window, bool headless, bool muted, double start, double endAt = 0);
 
         // Observed state. Snapshots are cheap, thread-safe and may be stale by one backend update.
-        double? Position { get; }
-        double? Duration { get; }
-        bool Paused { get; }
-        bool EndReached { get; }
-        bool Seekable { get; }
-        int? AudioTrackId { get; }
-        int? SubtitleTrackId { get; }
-        IReadOnlyList<MediaTrack> Tracks { get; }
-        IReadOnlyList<Chapter> Chapters { get; }
-        ContainerEvidence Container { get; }
-        string Failure { get; }
+        double? Position {
+            get;
+        }
+        double? Duration {
+            get;
+        }
+        bool Paused {
+            get;
+        }
+        bool EndReached {
+            get;
+        }
+        bool Seekable {
+            get;
+        }
+        int? AudioTrackId {
+            get;
+        }
+        int? SubtitleTrackId {
+            get;
+        }
+        IReadOnlyList<MediaTrack> Tracks {
+            get;
+        }
+        IReadOnlyList<Chapter> Chapters {
+            get;
+        }
+        ContainerEvidence Container {
+            get;
+        }
+        string Failure {
+            get;
+        }
         // Seconds that can be sought to right now; the full duration unless the file is incomplete.
-        double AvailableSeekLimit { get; }
-        int Rebuffers { get; }
-        double LastSeekMilliseconds { get; }
+        double AvailableSeekLimit {
+            get;
+        }
+        int Rebuffers {
+            get;
+        }
+        double LastSeekMilliseconds {
+            get;
+        }
 
         // Output evidence. Null means the backend did not report it.
-        string HardwareDecoder { get; }
-        VideoFormat SourceVideo { get; }
-        VideoFormat VideoTarget { get; }
-        AudioFormat AudioOutput { get; }
-        double? ContainerFps { get; }
-        double? FramesDropped { get; }
-        double? AvSyncSeconds { get; }
+        string HardwareDecoder {
+            get;
+        }
+        VideoFormat SourceVideo {
+            get;
+        }
+        VideoFormat VideoTarget {
+            get;
+        }
+        AudioFormat AudioOutput {
+            get;
+        }
+        double? ContainerFps {
+            get;
+        }
+        double? FramesDropped {
+            get;
+        }
+        double? AvSyncSeconds {
+            get;
+        }
         // Labelled raw backend readings for the diagnostics report. Names are backend-specific.
         IReadOnlyList<KeyValuePair<string, string>> Observations();
 

@@ -47,6 +47,8 @@ The solution targets current-LTS .NET (10) and builds with a pinned, project-loc
 | `src/CineAdapt.App` | WPF/WinForms client (`CineAdapt.exe`) | all of the above |
 | `tests/CineAdapt.Checks` | Development checks and tools (`CineAdapt.Checks.exe self-test \| isolation \| objects \| scale \| build-objects \| movies <folder>`) | all libraries |
 
+`Windows/.editorconfig` requires one statement per line; format with `dotnet format whitespace Windows --folder --include src/ tests/` using the project-local SDK.
+
 The shipped client contains no check or build-tool entry points. Both executables find the pinned runtime in `WindowsBuild\dotnet` through an app-relative apphost (`Directory.Build.targets`), so no .NET install, PATH or registry change is needed.
 
 `--review-fixture` opens only the generated codec fixture and writes its device-query summary to `WindowsBuild/review-fixture.txt`; normal playback does not write that review log.

@@ -4,19 +4,28 @@ using System.IO;
 namespace CineAdapt.Windows {
     // Development checks and tools. Results go to files beside the exe (WindowsBuild), as before.
     internal static class Program {
-        [STAThread] static int Main(string[] args) {
-            Native.SetErrorMode(0x0001|0x0002|0x8000);
+        [STAThread]
+        static int Main(string[] args) {
+            Native.SetErrorMode(0x0001 | 0x0002 | 0x8000);
             Native.WerSetFlags(32);
-            string command=args.Length>0 ? args[0] : "";
-            switch(command) {
-                case "self-test": return Checks.Run();
-                case "isolation": return Checks.RunIsolation();
-                case "objects": return Checks.RunObjects();
-                case "scale": return Checks.RunScale();
-                case "build-objects": return ObjectBuild.Run();
-                case "movies": if(args.Length==2) return MovieCheck.Run(args[1]); break;
+            string command = args.Length > 0 ? args[0] : "";
+            switch (command) {
+                case "self-test":
+                    return Checks.Run();
+                case "isolation":
+                    return Checks.RunIsolation();
+                case "objects":
+                    return Checks.RunObjects();
+                case "scale":
+                    return Checks.RunScale();
+                case "build-objects":
+                    return ObjectBuild.Run();
+                case "movies":
+                    if (args.Length == 2)
+                        return MovieCheck.Run(args[1]);
+                    break;
             }
-            File.WriteAllText(Path.Combine(Runtime.Root,"checks-usage.txt"),"Commands: self-test | isolation | objects | scale | build-objects | movies <folder>\r\n");
+            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | movies <folder>\r\n");
             return 2;
         }
     }

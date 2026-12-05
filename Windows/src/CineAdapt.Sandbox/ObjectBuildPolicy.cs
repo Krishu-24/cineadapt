@@ -15,10 +15,11 @@ using Microsoft.Win32.SafeHandles;
 
 namespace CineAdapt.Windows {
     internal sealed class ObjectBuildPolicy {
-        internal readonly string Root=Path.Combine(Runtime.Root,"objects");
-        internal Dictionary<string,string> Environment() {
-            string compiler=Path.Combine(Root,"toolchain","bin"); string microsoft=Path.Combine(Root,"microsoft");
-            return new Dictionary<string,string> {
+        internal readonly string Root = Path.Combine(Runtime.Root, "objects");
+        internal Dictionary<string, string> Environment() {
+            string compiler = Path.Combine(Root, "toolchain", "bin");
+            string microsoft = Path.Combine(Root, "microsoft");
+            return new Dictionary<string, string> {
                 {"CARGO_HOME",Path.Combine(Root,"cargo-home")},{"CARGO_TARGET_DIR",Path.Combine(Root,"target")},{"CARGO_NET_OFFLINE","true"},
                 {"RUSTC",Path.Combine(compiler,"rustc.exe")},{"RUSTDOC",Path.Combine(compiler,"rustdoc.exe")},
                 {"CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER",Path.Combine(microsoft,"bin","link.exe")},
