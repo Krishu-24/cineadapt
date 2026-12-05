@@ -194,12 +194,13 @@ namespace CineAdapt.Windows {
                 if (closing)
                     return;
                 SyncVideo(true);
-                if (aid.HasValue)
+                // Only switch tracks that differ from what the player chose by itself (a switch is a seek), then set the pause state
+                // explicitly: a restart must resume exactly as it was, playing or paused.
+                if (aid.HasValue && next.AudioTrackId != aid)
                     await next.SelectAudio(aid.Value);
-                if (sid.HasValue)
+                if (sid.HasValue && next.SubtitleTrackId != sid)
                     await next.SelectSubtitle(sid);
-                if (paused)
-                    await next.SetPaused(true);
+                await next.SetPaused(paused);
                 if (Sound == SoundMode.Bitstream && plan.BitstreamCodecs.Length == 0)
                     fallback = plan.Reason;
             } catch (Exception ex) { fallback = "CineAdapt couldn’t open the selected movie. " + ex.Message; next.Dispose(); backend = null; } finally { busy = false; }

@@ -9,10 +9,11 @@ namespace CineAdapt.Windows {
     // Plays a short, audible stretch of one movie through the real route and records what was requested versus what the
     // renderer says it submitted. It cannot observe the receiver: what the soundbar decodes is a manual reading.
     internal static class AudioPassthroughCheck {
-        internal static int Run(string path, int seconds, string codec = null, double start = 900) {
+        internal static int Run(string path, int seconds, string codec = null, double start = 900, string displayName = null) {
             var report = new StringBuilder();
             int code = 0;
-            using (var window = new Form { Opacity = 0, ShowInTaskbar = false, ClientSize = new System.Drawing.Size(1280, 720) })
+            var target = displayName == null ? null : Screen.AllScreens.FirstOrDefault(x => x.DeviceName == displayName);
+            using (var window = new Form { Opacity = 0, ShowInTaskbar = false, ClientSize = new System.Drawing.Size(1280, 720), StartPosition = target == null ? FormStartPosition.WindowsDefaultLocation : FormStartPosition.Manual, Location = target == null ? new System.Drawing.Point(0, 0) : target.Bounds.Location })
             using (var surface = new Panel { Dock = DockStyle.Fill }) {
                 window.Controls.Add(surface);
                 window.Shown += async delegate {
@@ -41,7 +42,13 @@ namespace CineAdapt.Windows {
                                     if (wanted == null) report.AppendLine("No audio track with codec " + codec);
                                     else { await backend.SelectAudio((int)Json.Number(Json.Get(wanted, "id"), 0)); report.AppendLine("Selected track " + Json.Write(Json.Get(wanted, "id")) + " (" + codec + ")"); }
                                 }
-                                await Task.Delay(seconds * 1000);
+                                // Sample the playback clock every two seconds: a frozen player shows as a clock that stops moving.
+                                var clock = new StringBuilder("Playback clock (s):");
+                                for (int waited = 0; waited < seconds * 1000; waited += 2000) {
+                                    await Task.Delay(Math.Min(2000, seconds * 1000 - waited));
+                                    try { clock.Append(" " + Json.Write(await backend.Get("time-pos")) + (Object.Equals(await backend.Get("paused-for-cache"), true) ? "[cache-pause]" : "")); } catch (Exception ex) { clock.Append(" (" + ex.Message + ")"); }
+                                }
+                                report.AppendLine(clock.ToString());
                                 var tracks = Json.Array(backend.Property("track-list")).Where(t => Json.Text(Json.Get(t, "type")) == "audio" && Object.Equals(Json.Get(t, "selected"), true));
                                 foreach (var t in tracks) report.AppendLine("Selected audio track: " + Json.Write(t));
                                 foreach (string property in new[] { "current-ao", "audio-codec-name", "audio-codec", "audio-params", "audio-out-params", "audio-device", "audio-exclusive", "avsync", "frame-drop-count" }) {

@@ -37,15 +37,18 @@ namespace CineAdapt.Windows {
                 case "audio-passthrough":
                     if (args.Length >= 2) {
                         int seconds; double startAt;
-                        return AudioPassthroughCheck.Run(args[1], args.Length >= 3 && Int32.TryParse(args[2], out seconds) && seconds > 0 && seconds <= 120 ? seconds : 20, args.Length >= 4 ? args[3] : null, args.Length == 5 && Double.TryParse(args[4], out startAt) && startAt >= 0 ? startAt : 900);
+                        return AudioPassthroughCheck.Run(args[1], args.Length >= 3 && Int32.TryParse(args[2], out seconds) && seconds > 0 && seconds <= 120 ? seconds : 20, args.Length >= 4 ? args[3] : null, args.Length >= 5 && Double.TryParse(args[4], out startAt) && startAt >= 0 ? startAt : 900, args.Length == 6 ? args[5] : null);
                     }
+                    break;
+                case "player-freeze":
+                    if (args.Length >= 3) return PlayerFreezeCheck.Run(args[1], args[2], args.Length >= 4 ? args[3] : null);
                     break;
                 case "movies":
                     if (args.Length == 2)
                         return MovieCheck.Run(args[1]);
                     break;
             }
-            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | dolby-vision <file> [display] | audio-passthrough <file> [seconds] [codec] [startSeconds] | new-runtime-key <dir> | sign-runtime <key.pem> | movies <folder>\r\n");
+            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | dolby-vision <file> [display] | audio-passthrough <file> [seconds] [codec] [startSeconds] [display] | new-runtime-key <dir> | sign-runtime <key.pem> | player-freeze <file> <open|audio|bitstream|pcm> [codec] | movies <folder>\r\n");
             return 2;
         }
     }

@@ -184,6 +184,17 @@ User feedback: the icons were wrong, and the drawn Dolby mark was "a bad mimic".
 - **Size, revised:** official marks are fitted into one 100 x 28 box (not forced to one height), so wide Dolby lock-ups and squarer DTS/Vision marks carry the same visual weight; text badges stay 24 px.
 - **Still drawn, not official:** DTS-HD High Resolution Audio (no logo found), and HDR10, HLG and the plain labels (4K, SDR, PCM...). No Commons logo was found for HDR10, HDR10+ or HLG; the HDR10+ probe returned nothing. The official artwork for those would need to come from the Dolby/DTS/HDR10+ brand portals or from you (`hdr10.png`, `hlg.png`, `dts-hd-hra.png`).
 
+## 9j. Playback froze after a restart (Blade Runner on the TV)
+
+| | |
+|---|---|
+| Symptom | Playback stopped (clock frozen, no error) on the TV through the HT-A9. Plain playback and a manual audio-track switch were fine. |
+| Reproduced | `CineAdapt.Checks.exe player-freeze <file> bitstream\|pcm` drives the real `PlayerWindow`: after any `Restart` (Sound or Picture change, or the automatic restart on a display or audio-route change, which happens when the TV switches into HDR) the clock stayed at the same position with `pause=true`, `Failure` empty, nothing shown. Even channel PCM froze, so it was not the HT-A9 or exclusive bitstream. |
+| Cause | `Restart` re-applies the audio track with `SelectAudio`. That read `pause` from the observed-property cache, which right after open still held the initial `--pause=yes`, so it "restored" a paused state. A failed or timed-out seek inside `SelectAudio` would also have left the player paused. |
+| Fix | `SelectAudio` reads `pause` and `time-pos` from the player (not the cache) and restores the pause state in a `finally`. `Restart` switches tracks only when they differ from the player's own choice (no needless seek) and always sets the pause state explicitly, so a restart resumes exactly as it was. |
+| Verified | Same scenarios on the Blade Runner remux after the fix: PCM and bitstream restarts keep the clock moving for 30 s (0 repeated samples, 0 dropped frames); `audio-restart truehd` keeps TrueHD 7.1 `spdif-truehd` at 192 kHz, keeps track 2, and plays on. Self-test 103/103. |
+| Not covered | Restart while paused was not run on hardware (the code path sets the same explicit state); the UI never shows an error for a failed Act (it only goes to the fallback line). |
+
 ## 10. What remains and why it was not done
 
 | Item | Blocker |

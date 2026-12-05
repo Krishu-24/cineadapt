@@ -600,12 +600,18 @@ namespace CineAdapt.Windows {
                 throw new TimeoutException("The seek did not restart playback within " + SeekDeadlineMilliseconds / 1000 + " seconds (cold reads of very large files and exclusive bitstream devices can be slow).");
         }
         public async Task SelectAudio(int trackId) {
-            double position = Json.Number(Property("time-pos"), 0);
-            bool wasPaused = Object.Equals(Property("pause"), true);
+            // The pause state is read from the player itself, not from the observed-property cache: right after open the cache can still hold
+            // the initial paused value, and restoring that would leave playback frozen. It is restored even when the seek fails or times out.
+            double position = 0;
+            try { position = Json.Number(await Get("time-pos"), 0); } catch (IOException) { position = Json.Number(Property("time-pos"), 0); }
+            bool wasPaused = Object.Equals(await Get("pause"), true);
             await Set("pause", true);
-            await Set("aid", trackId);
-            await Seek(position, true);
-            await Set("pause", wasPaused);
+            try {
+                await Set("aid", trackId);
+                await Seek(position, true);
+            } finally {
+                try { await Set("pause", wasPaused); } catch (IOException) { } catch (ObjectDisposedException) { }
+            }
             var deadline = Stopwatch.StartNew();
             while (deadline.ElapsedMilliseconds < 3000) {
                 try {
