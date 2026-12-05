@@ -15,7 +15,7 @@ namespace CineAdapt.Windows {
         static void Assert(bool value,string label) { if(!value) throw new Exception("FAIL: "+label); report.AppendLine("PASS: "+label); }
         internal static int Run() {
             int code=0;
-            try { Unit(); Integration().GetAwaiter().GetResult(); Incomplete().GetAwaiter().GetResult(); Codecs().GetAwaiter().GetResult(); Renderer().GetAwaiter().GetResult(); HungHelper().GetAwaiter().GetResult(); }
+            try { Unit(); Integration().GetAwaiter().GetResult(); Incomplete().GetAwaiter().GetResult(); Codecs().GetAwaiter().GetResult(); Renderer().GetAwaiter().GetResult(); HungHelper().GetAwaiter().GetResult(); RuntimeTrust().GetAwaiter().GetResult(); }
             catch(Exception ex) { report.AppendLine(ex.ToString()); code=1; }
             File.WriteAllText(Path.Combine(Runtime.Root,"test-results.txt"),report.ToString()); return code;
         }
@@ -254,6 +254,25 @@ namespace CineAdapt.Windows {
             });
             thread.IsBackground=true; thread.SetApartmentState(ApartmentState.STA); thread.Start();
             return complete.Task;
+        }
+        // Runtime integrity must survive between verification and launch, and the folder grants
+        // the sandbox needs must be fully reversible.
+        static Task RuntimeTrust() {
+            Runtime.Verify("mpv.exe");
+            int pinned=Json.Array(Json.Get(Json.Read(File.ReadAllText(Path.Combine(Runtime.Root,"runtime-lock.json"))),"files")).Length;
+            Assert(pinned>0&&Runtime.HeldFiles==pinned+1,"every pinned runtime file and the lock itself are held open for the process lifetime");
+            string mpv=Path.Combine(Runtime.Root,"runtime","mpv.exe");
+            bool writeBlocked=false; try { using(File.Open(mpv,FileMode.Open,FileAccess.Write,FileShare.None)) { } } catch(IOException) { writeBlocked=true; }
+            Assert(writeBlocked,"a verified executable cannot be opened for writing after verification");
+            bool deleteBlocked=false; try { File.Move(mpv,mpv+".swap"); File.Move(mpv+".swap",mpv); } catch(IOException) { deleteBlocked=true; }
+            Assert(deleteBlocked,"a verified executable cannot be renamed or replaced after verification");
+            Assert(SandboxedProcess.HasGrants(Runtime.Root),"helper launches granted the AppContainer read access to the runtime");
+            using(var backend=new PlaybackBackend()) { backend.Open(Path.Combine(Runtime.Root,"silent-check.wav"),Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0).GetAwaiter().GetResult(); }
+            int changed=SandboxedProcess.RevokeGrants(Runtime.Root);report.AppendLine("Directories revoked: "+changed);
+            Assert(changed>0&&!SandboxedProcess.HasGrants(Runtime.Root),"cleanup removes every AppContainer grant from the runtime directories");
+            using(var backend=new PlaybackBackend()) { backend.Open(Path.Combine(Runtime.Root,"silent-check.wav"),Optimizer.Decide(PictureMode.Automatic,SoundMode.Pcm,new AudioSnapshot()),IntPtr.Zero,true,true,0).GetAwaiter().GetResult();
+                Assert(Json.Array(backend.Property("track-list")).Length==1,"playback re-establishes its sandbox grants after a cleanup"); }
+            return Task.FromResult(true);
         }
         static void WriteWave(string path) {
             int bytes=48000*2*2*10;

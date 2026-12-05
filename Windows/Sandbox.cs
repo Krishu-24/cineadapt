@@ -178,11 +178,60 @@ namespace CineAdapt.Windows {
         static void GrantDirectory(string directory, SecurityIdentifier sid,FileSystemRights rights) {
             // This grant applies only to project-local trusted runtime binaries,
             // never to media or the user's directories. No container capabilities.
+            // The ACL is rewritten only when the exact grant is missing.
             lock (aclGate) {
                 var info = new DirectoryInfo(directory); var acl = info.GetAccessControl();
+                foreach (FileSystemAccessRule existing in acl.GetAccessRules(true, false, typeof(SecurityIdentifier)))
+                    if (existing.IdentityReference.Equals(sid) && existing.AccessControlType == AccessControlType.Allow && (existing.FileSystemRights & rights) == rights
+                        && existing.InheritanceFlags == (InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit)) return;
                 var rule = new FileSystemAccessRule(sid, rights, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow);
                 acl.SetAccessRule(rule); info.SetAccessControl(acl);
             }
+        }
+        internal static readonly string[] ContainerNames = { ContainerName, ContainerName + ".Build" };
+        // Reverses every grant this class makes: removes the helper AppContainers' ACEs from
+        // the project-local runtime directories and deletes the container profiles.
+        // Returns the number of directories whose ACLs were changed.
+        internal static int RevokeGrants(string root) {
+            int changed = 0;
+            foreach (string name in ContainerNames) {
+                IntPtr raw;
+                if (Native.DeriveAppContainerSidFromAppContainerName(name, out raw) != 0) continue;
+                SecurityIdentifier sid;
+                try { sid = new SecurityIdentifier(raw); } finally { Native.FreeSid(raw); }
+                var directories = new List<string>();
+                foreach (string top in new[] { "runtime", "container-runtime", "probe-runtime", "object-runtime", "objects" }) {
+                    string path = Path.Combine(root, top);
+                    if (!Directory.Exists(path)) continue;
+                    directories.Add(path);
+                    if (top == "objects") foreach (string child in new[] { "target", "tmp", "cargo-home", "probe" }) { string sub = Path.Combine(path, child); if (Directory.Exists(sub)) directories.Add(sub); }
+                }
+                lock (aclGate) {
+                    foreach (string directory in directories) {
+                        var info = new DirectoryInfo(directory); var acl = info.GetAccessControl();
+                        bool present = false;
+                        foreach (FileSystemAccessRule rule in acl.GetAccessRules(true, false, typeof(SecurityIdentifier))) if (rule.IdentityReference.Equals(sid)) present = true;
+                        if (!present) continue;
+                        acl.PurgeAccessRules(sid); info.SetAccessControl(acl); changed++;
+                    }
+                }
+                Native.DeleteAppContainerProfile(name);
+            }
+            return changed;
+        }
+        // True when any of the given directories still carries an ACE for a helper AppContainer.
+        internal static bool HasGrants(string root) {
+            foreach (string name in ContainerNames) {
+                IntPtr raw;
+                if (Native.DeriveAppContainerSidFromAppContainerName(name, out raw) != 0) continue;
+                SecurityIdentifier sid;
+                try { sid = new SecurityIdentifier(raw); } finally { Native.FreeSid(raw); }
+                foreach (string top in new[] { "runtime", "container-runtime", "probe-runtime", "object-runtime" }) {
+                    string path = Path.Combine(root, top); if (!Directory.Exists(path)) continue;
+                    foreach (FileSystemAccessRule rule in new DirectoryInfo(path).GetAccessControl().GetAccessRules(true, false, typeof(SecurityIdentifier))) if (rule.IdentityReference.Equals(sid)) return true;
+                }
+            }
+            return false;
         }
         static void Check(bool value,[System.Runtime.CompilerServices.CallerLineNumber] int line=0) { if (!value) { int error=Marshal.GetLastWin32Error(); throw new Win32Exception(error,"Sandbox native call failed at line "+line+" (Win32 "+error+")."); } }
         public void Dispose() {
@@ -208,6 +257,7 @@ namespace CineAdapt.Windows {
         [StructLayout(LayoutKind.Sequential)] internal struct JOB_EXTENDED_LIMIT { public JOB_BASIC_LIMIT Basic; public IO_COUNTERS IO; public UIntPtr ProcessMemoryLimit,JobMemoryLimit,PeakProcessMemory,PeakJobMemory; }
         [DllImport("userenv.dll", CharSet=CharSet.Unicode)] internal static extern int DeriveAppContainerSidFromAppContainerName(string name, out IntPtr sid);
         [DllImport("userenv.dll", CharSet=CharSet.Unicode)] internal static extern int CreateAppContainerProfile(string name,string display,string description,IntPtr capabilities,uint count,out IntPtr sid);
+        [DllImport("userenv.dll", CharSet=CharSet.Unicode)] internal static extern int DeleteAppContainerProfile(string name);
         [DllImport("advapi32.dll")] internal static extern IntPtr FreeSid(IntPtr sid);
         [DllImport("kernel32.dll", SetLastError=true)] [return:MarshalAs(UnmanagedType.Bool)] internal static extern bool InitializeProcThreadAttributeList(IntPtr list,int count,int flags,ref IntPtr size);
         [DllImport("kernel32.dll", SetLastError=true)] [return:MarshalAs(UnmanagedType.Bool)] internal static extern bool UpdateProcThreadAttribute(IntPtr list,uint flags,IntPtr attribute,IntPtr value,IntPtr size,IntPtr previous,IntPtr returned);

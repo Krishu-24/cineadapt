@@ -33,7 +33,7 @@ Use the installed Visual Studio C# compiler and .NET Framework 4.8; there are no
 .\Windows\build.ps1 -Run
 ```
 
-`-Test` covers policy, library scans, malformed media, descriptor seeking, six-codec PCM, embedded subtitle/chapter selection and muted hidden GPU playback. It does **not** run IsolationProbe. Read `WindowsBuild/test-results.txt`. Short generated fixtures do not establish UHD throughput, a zero-drop multi-hour run, sample-exact audio or physical A/V sync. Startup drop counts varied between runs.
+`-Test` covers policy, library scans, malformed media, descriptor seeking, six-codec PCM, embedded subtitle/chapter selection, muted GPU playback, UI responsiveness and z-order with a frozen renderer, runtime-file locking and sandbox-grant cleanup (65 checks at the last run). The GPU checks briefly show small renderer windows; run them in a normal desktop session. It does **not** run IsolationProbe. Read `WindowsBuild/test-results.txt`. Short generated fixtures do not establish UHD throughput, a zero-drop multi-hour run, sample-exact audio or physical A/V sync. Startup drop counts varied between runs.
 
 `--review-fixture` opens only the generated codec fixture and writes its device-query summary to `WindowsBuild/review-fixture.txt`; normal playback does not write that review log.
 
@@ -43,7 +43,7 @@ The visible H.264 fixture showed the test pattern in the attached player, with c
 
 ## Separate isolation check
 
-`build.ps1 -IsolationCheck` is an optional, separate development check. It passed AppContainer identification, read-only selected-handle access, denied selected-path/sibling reads, denied outside writes and denied child creation. The token had no network capabilities; a two-second loopback connection attempt timed out. This is not an explicit network access-denied result or firewall audit.
+`build.ps1 -IsolationCheck` is an optional, separate development check. It passed AppContainer identification, read-only selected-handle access, denied selected-path/sibling reads, denied outside writes, denied child creation, and read-back of the applied exploit mitigations and job UI restrictions from inside the helper. The token had no network capabilities; a two-second loopback connection attempt timed out. This is not an explicit network access-denied result or firewall audit.
 
 The first console-subsystem probe failed and produced Windows error dialogs during development. The corrected probe uses a Windows-subsystem entry point. Process-specific error handling now avoids OS error UI. No global error-reporting or security settings were changed. The probe is not part of normal player startup or the playback test suite.
 
@@ -95,4 +95,4 @@ This is a development player, **not complete Mac feature parity**. Continue with
 
 The parser receives one read-only regular-file handle, private inherited duplex IPC and a bounded diagnostic pipe. It receives no media path, folder grant or network capabilities. Config, scripts, default keybindings, external references/tracks, embedded fonts and disk caches are disabled. Only allowlisted first-party key commands are registered. Helpers are job-bound, memory-limited, heartbeat-monitored and terminated on session close.
 
-AppContainer creates Windows-managed per-app profile storage. Runtime grants apply only to generated project directories. The UI is a normal desktop broker, not an AppContainer app. It writes no movie history or user-media diagnostics; test logs concern generated/reviewed fixtures. The runtime lock is a development integrity check, not a signed distribution trust root. Signing, packaging, uninstall/cleanup, full dependency auditing and broader containment tests remain open.
+AppContainer creates Windows-managed per-app profile storage. Runtime grants apply only to generated project directories and are written only when missing; `WindowsBuild\CineAdapt.exe --cleanup-sandbox` removes them and deletes the container profiles. The UI broker is not sandboxed: it runs with the user's rights, enumerates the chosen folder and opens the selected file, then hands the helper only that handle. The UI is a normal desktop broker, not an AppContainer app. It writes no movie history or user-media diagnostics; test logs concern generated/reviewed fixtures. The runtime lock is a development integrity check, not a signed distribution trust root. Signing, packaging, uninstall/cleanup, full dependency auditing and broader containment tests remain open.

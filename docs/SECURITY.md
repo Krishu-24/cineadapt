@@ -91,3 +91,16 @@ The object-rendering experiment passes only bounded PCM lanes and timed pose val
 The object renderer runs in the existing signed streaming XPC service and uses the Apple output profile selected for the current route. It uses the selected read-only movie descriptor and the existing sandbox and watchdog. The decoder bounds compressed input to 128 KiB, accepts a fixed 48 kHz presentation with at most 16 lanes, and validates PCM, pose events and the source sample clock before rendering. One native renderer per seek segment consumes bounded PCM blocks. The audio engine uses manual rendering and returns only stereo PCM to the player. The app uses its existing audio/video clock and leaves Spatial Audio disabled for this already-rendered stereo signal.
 
 Decoder and renderer rejection switch back to channel PCM. If the helper exits while enabling or playing objects, the player can reopen the same selected descriptor once and resume with channel PCM. The library's routing monitor reads the active hardware properties and never changes device settings. The object audio path is selected automatically for eligible tracks on confirmed built-in speakers or stereo Bluetooth. A session override or runtime failure restores channel PCM. The decoder is linked from the previously reviewed project-local cache and uses no new entitlements.
+
+## Windows helper hardening, 5 December 2026
+
+Scope: the Windows port's isolated mpv helper. See [Windows architecture](WINDOWS-ARCHITECTURE.md) for the mechanisms. All items below were checked on the development laptop with generated fixtures; none has been reviewed by a third party.
+
+| Control | Evidence |
+| --- | --- |
+| Exploit mitigations and job UI limits on the helper | Read back from inside the sandboxed helper by `IsolationProbe` |
+| No cross-process window relation to the UI | Frozen helper: resize, minimize and restore took about 21 ms on the UI thread; before the change a frozen helper blocked it for 4.2 s |
+| Verified runtime held open, write and rename denied | Automated check opens and renames a verified executable and expects failure |
+| Reversible sandbox grants | `--cleanup-sandbox` and an automated check confirm no AppContainer ACE remains and playback re-grants afterwards |
+
+Not done: signed runtime manifest and an admin-only install location (the lock and binaries are user-writable, so same-user malware can replace them); a minimal pinned build of mpv/FFmpeg in place of the third-party full build; sandboxing or packaging the UI broker; dynamic-code prohibition, Win32k lockdown and Less Privileged AppContainer, which need separate GPU-driver compatibility testing; and the unverified first-party helper executables (`ContainerProbe`, `IsolationProbe`, object probe), which are built locally and not hash-checked at launch.

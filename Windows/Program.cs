@@ -9,6 +9,8 @@ namespace CineAdapt.Windows {
             Native.WerSetFlags(32);
             if(args.Length==1 && args[0]=="--self-test") return Checks.Run();
             if(args.Length==1 && args[0]=="--check-isolation") return Checks.RunIsolation();
+            // Removes the helper AppContainers' folder grants and profiles (uninstall / reset).
+            if(args.Length==1 && args[0]=="--cleanup-sandbox") { int changed=SandboxedProcess.RevokeGrants(Runtime.Root); File.WriteAllText(Path.Combine(Runtime.Root,"cleanup-results.txt"),"Directories changed: "+changed+"\r\nGrants remaining: "+SandboxedProcess.HasGrants(Runtime.Root)+"\r\n"); return SandboxedProcess.HasGrants(Runtime.Root) ? 1 : 0; }
             if(args.Length==1 && args[0]=="--build-objects") return ObjectBuild.Run();
             if(args.Length==1 && args[0]=="--check-objects") return Checks.RunObjects();
             if(args.Length==1 && args[0]=="--check-scale") return Checks.RunScale();
