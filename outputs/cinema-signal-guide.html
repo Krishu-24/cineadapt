@@ -1,0 +1,1083 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>Inside the Signal — CineAdapt Field Guide</title>
+<style>
+:root{color-scheme:dark;--ink:#f4f1e8;--quiet:#aeb8bf;--bg:#11161a;--panel:#192125;--deep:#10171b;--line:#354147;--gold:#f0bd7b;--mint:#82d9cf;--red:#f29d8e;--night:#0d1114;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--serif:Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box} html{scroll-behavior:smooth;scroll-padding-top:90px} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.62 var(--sans)} a{color:var(--mint);text-underline-offset:.22em} a:hover{color:var(--ink)} button,select,input{font:inherit} button,select{color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:7px;padding:.52rem .8rem} button{cursor:pointer} button:hover,select:hover{border-color:var(--mint)} button[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:#102427} button.primary{color:#24190a;background:var(--gold);border-color:var(--gold);font-weight:650} :focus-visible{outline:2px solid var(--mint);outline-offset:4px} input[type=range]{width:100%;accent-color:var(--mint);cursor:pointer} hr{border:0;border-top:1px solid var(--line)} h1,h2,h3,p{margin:0} p+p{margin-top:.8rem} h1,h2{font-family:var(--serif);font-weight:400;line-height:.98;letter-spacing:-.055em} h2{font-size:clamp(2.45rem,6vw,5.05rem)} h3{font-size:1.08rem;line-height:1.3} strong{font-weight:660} sup+sup::before{content:", ";color:var(--mint)} sup a{text-decoration:none;font:600 .69rem var(--mono);margin-left:.12em} code,kbd,.mono{font-family:var(--mono)} small,.small{font-size:.89rem;color:var(--quiet)} output{font-variant-numeric:tabular-nums} .wrap{width:min(1240px,calc(100% - 64px));margin-inline:auto} .kicker{font:700 .72rem/1.4 var(--mono);letter-spacing:.15em;text-transform:uppercase;color:var(--gold)} .lead{max-width:65ch;color:var(--quiet);font-size:1.06rem} .skip{position:absolute;left:-9999px;top:10px} .skip:focus{left:12px;z-index:10;background:#0f171a;padding:.6rem} [hidden]{display:none!important}
+.top{position:sticky;z-index:5;top:0;background:#101517f5;border-bottom:1px solid #303b40} .top .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:60px} .brand{white-space:nowrap;text-decoration:none;color:var(--ink);font-weight:700;letter-spacing:-.035em} .brand-dot{display:inline-block;width:10px;height:10px;background:var(--gold);border-radius:50%;margin-right:9px} .top nav{display:flex;gap:1.22rem;overflow:auto;scrollbar-width:thin;white-space:nowrap} .top nav a{color:var(--quiet);font-size:.84rem;text-decoration:none;padding:.65rem 0} .top nav a:hover{color:var(--mint)}
+.hero{min-height:490px;background:radial-gradient(ellipse at 79% 39%,#283c37 0%,#1b2629 32%,#11161a 66%);border-bottom:1px solid var(--line)} .hero .wrap{display:grid;grid-template-columns:1.08fr .92fr;align-items:center;gap:24px;padding:clamp(42px,8vw,92px) 0} .hero h1{font-size:clamp(4rem,9.8vw,9.25rem);margin:.17em 0 .19em} .hero h1 em{color:var(--gold);font-weight:400} .hero .intro{color:#c4cdd0;max-width:46ch;font-size:1.06rem} .hero-links{display:flex;flex-wrap:wrap;align-items:center;gap:1.15rem;margin-top:1.6rem} .hero-links a{font-weight:650;text-decoration:none;font-size:.92rem} .hero-links .filled{background:var(--gold);color:#21170b;padding:.52rem .9rem;border-radius:5px}
+.hero-art{min-width:0;margin:0} .hero-art canvas{width:100%;height:clamp(200px,28vw,340px);display:block} .hero-art figcaption{display:flex;justify-content:space-between;gap:.8rem;color:var(--quiet);border-top:1px solid #40504f;padding-top:.75rem;font:.72rem/1.4 var(--mono);letter-spacing:.05em}
+.chapter{padding:clamp(54px,8vw,100px) 0;border-bottom:1px solid var(--line)} .chapter:nth-of-type(even){background:#141a1d} .section-header{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.85fr);align-items:end;gap:1.2rem;margin-bottom:2.4rem} .section-header .kicker{display:block;margin-bottom:.6rem} .section-header .lead{margin-bottom:.13rem} .split,.pair,.cards{display:grid;gap:1rem}.split{grid-template-columns:1.1fr .9fr}.pair{grid-template-columns:1fr 1fr}.cards{grid-template-columns:repeat(3,1fr)} .panel,.lab{border:1px solid var(--line);border-radius:13px;background:var(--panel);min-width:0} .panel{padding:1.23rem} .lab{padding:clamp(.9rem,2vw,1.45rem)} .lab h3,.panel h3{margin-bottom:.45rem}.panel p,.lab p{color:#c1cacf} .callout{border-left:3px solid var(--gold);background:#211f1b;padding:.95rem 1.15rem;margin-top:1.15rem;color:#e7daca} .callout strong{color:var(--gold)} .stack{display:grid;gap:1.05rem} .section-gap{margin-top:1.25rem} .figure-label{display:flex;justify-content:space-between;align-items:baseline;gap:.8rem;border-bottom:1px solid var(--line);padding-bottom:.5rem;margin-bottom:.8rem} .figure-label h3{margin:0}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;list-style:none;margin:0;padding:0}.flow li{min-width:0;padding:1.05rem;background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--mint);border-radius:6px;position:relative}.flow li:not(:last-child)::after{content:"→";position:absolute;right:-15px;top:23px;z-index:1;color:var(--mint);background:var(--bg);line-height:1;font-weight:700}.flow h3{margin-bottom:.4rem}.flow p{font-size:.91rem;color:var(--quiet)}.flow .mono{color:var(--mint);font-size:.81rem;font-weight:650}
+.tree{list-style:none;padding:0;margin:0}.tree ul{list-style:none;margin:.35rem 0 .3rem .7rem;padding-left:1rem;border-left:1px solid var(--line)}.tree ul>li{position:relative;margin:.55rem 0}.tree ul>li::before{content:"";position:absolute;left:-1rem;top:.84rem;width:.73rem;border-top:1px solid var(--line)}.tree strong{color:var(--mint)}.tree .tree-root{color:var(--gold);font-weight:700}.tree small{display:block}
+.table-scroll{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)} table{width:100%;border-collapse:collapse;text-align:left;line-height:1.45} th,td{padding:.8rem .95rem;vertical-align:top;border-bottom:1px solid #343f44} thead th{background:var(--deep);color:var(--mint);font:.72rem/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase} tbody th{width:22%;color:var(--ink)} td{color:#c7cfd2;font-size:.92rem} tr:last-child>*{border-bottom:0} .wide-table table{min-width:610px}
+.controls{display:flex;align-items:end;flex-wrap:wrap;gap:.7rem;margin:.9rem 0} .controls label{display:grid;gap:.3rem;color:var(--quiet);font-size:.87rem}.controls label select{min-width:9rem}.field{display:grid;gap:.22rem;font-size:.9rem;color:var(--quiet)}.field b,.field output{color:var(--ink)}.field-head{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem}.field output{font:650 .84rem/1.4 var(--mono)}.big-value{font:400 clamp(2.1rem,5vw,3.65rem)/1 var(--serif);letter-spacing:-.04em;color:var(--gold);margin:.75rem 0 .25rem;display:block}
+.room-layout{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:1.2rem}.room-panel{min-width:0}.room-map{position:relative;aspect-ratio:1.03;background:radial-gradient(ellipse at center,#263738 0%,transparent 70%),linear-gradient(#37505340 1px,transparent 1px),linear-gradient(90deg,#37505340 1px,transparent 1px),#111b1e;background-size:auto,10% 10%,10% 10%,auto;border:1px solid var(--line);border-radius:9px;isolation:isolate;min-height:245px}.room-map::before{content:"";position:absolute;inset:15% 17% 12%;border:1px dashed #526764;border-radius:50%;z-index:-1}.screen{position:absolute;top:4%;left:23%;width:54%;border-top:2px solid #b5a88d;text-align:center;color:var(--quiet);font:600 .56rem/1.7 var(--mono);letter-spacing:.13em}.speaker-node{padding:0;position:absolute;transform:translate(-50%,-50%);font:700 .66rem var(--mono);width:2.1rem;height:1.85rem;border-radius:.38rem;border:1px solid #557475;background:#172a2c;color:var(--mint);z-index:3}.speaker-node[data-kind=height]{color:var(--gold);border:1px dashed var(--gold);background:#352a21}.speaker-node[data-kind=bass]{color:var(--red);border-color:#a36054;background:#382723}.speaker-node[data-lit=true]{box-shadow:0 0 .9rem #71ead66c}.speaker-node[aria-pressed=true]{outline:2px solid #f4f1e8;outline-offset:2px}.listener{position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);background:#d2ded7;color:#172120;border-radius:50%;width:1.8rem;height:1.8rem;display:grid;place-items:center;font:750 .59rem var(--mono);z-index:2}.object{position:absolute;width:13px;height:13px;transform:translate(-50%,-50%) rotate(45deg);background:var(--gold);border:1px solid #fff0c9;box-shadow:0 0 15px var(--gold);z-index:4;pointer-events:none}.scene-buttons{display:flex;flex-wrap:wrap;gap:.4rem;margin:.75rem 0}.scene-buttons button{font-size:.84rem;padding:.4rem .62rem}.room-controls{display:grid;gap:.45rem;margin:.6rem 0}.room-info{border-top:1px solid var(--line);padding-top:.65rem;margin-top:.75rem;min-height:5.5rem}.room-info strong{color:var(--mint)} .legend{display:flex;flex-wrap:wrap;gap:.52rem .85rem;margin:.7rem 0;color:var(--quiet);font-size:.77rem}.swatch{width:10px;height:10px;display:inline-block;border-radius:2px;vertical-align:baseline;margin-right:4px;background:var(--mint)}.swatch.height{background:var(--gold)}.swatch.bass{background:var(--red)}
+.mix{display:grid;gap:.38rem;margin:.78rem 0}.mix-row{display:grid;grid-template-columns:2.4rem 1fr 2.75rem;gap:.45rem;align-items:center;font:.73rem var(--mono)}.meter{height:5px;background:#384144;border-radius:6px;overflow:hidden}.meter span{display:block;height:100%;border-radius:6px;background:var(--mint)}.mix-row[data-kind=height] .meter span{background:var(--gold)}.mix-row[data-kind=bass] .meter span{background:var(--red)}
+.chart{display:block;width:100%;height:224px;background:var(--deep);border-radius:7px}.altitude{position:relative;height:63px;border-bottom:1px solid #53686a;border-top:1px dashed #61594e;background:linear-gradient(180deg,#3a32262b,#20333535);margin:.8rem 0}.altitude span{position:absolute;font:.63rem var(--mono);left:8px;color:var(--quiet)}.altitude span:first-child{top:4px}.altitude span:nth-child(2){bottom:4px}.altitude .object{left:66%;top:34%;transform:translate(-50%,-50%) rotate(45deg)} .cabinet{display:grid;grid-template-columns:97px minmax(0,1fr);column-gap:1rem;row-gap:.45rem;align-items:center}.cabinet-art{grid-row:span 3;display:grid;justify-items:center;align-content:space-evenly;height:218px;border-radius:9px;border:1px solid #536566;background:#111819}.driver{border:2px solid #526661;border-radius:50%;background:radial-gradient(circle,#9ec4ba 0 13%,#405a57 14% 51%,#152320 52% 72%,#354944 73% 90%);width:28px;height:28px}.driver.mid{width:43px;height:43px}.driver.woofer{width:66px;height:66px}.cabinet p{font-size:.88rem}.cabinet b{display:block;color:var(--mint)}
+.gop{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:.9rem 0}.frame{width:2.7rem;height:2.4rem;display:grid;place-items:center;background:#263437;border:1px solid #515d5f;font:700 .88rem var(--mono);border-radius:3px}.frame.anchor{background:#3b2e21;border-color:#9b7753;color:var(--gold)}.frame.pred{color:var(--mint)}
+.chroma-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem}.chroma{--s:18px;width:calc(var(--s)*4);height:calc(var(--s)*2);position:relative;margin:.55rem 0 .32rem;background:#597479;border:1px solid #6f8783;background-image:linear-gradient(#14212599 1px,transparent 1px),linear-gradient(90deg,#14212599 1px,transparent 1px);background-size:var(--s) var(--s)}.chroma:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at calc(var(--s)/2) calc(var(--s)/2),#ffbe7d 0 3px,transparent 3.5px);background-size:var(--cx,var(--s)) var(--cy,var(--s))}.chroma-dots{font:700 .82rem var(--mono);color:var(--gold)}
+.route-form{display:flex;flex-wrap:wrap;gap:1rem;margin:.7rem 0 1.2rem}.route-form select{min-width:13rem}.route-detail{margin-top:1rem;min-height:3.2rem}.route-detail b{color:var(--gold)} .glossary{display:grid;grid-template-columns:repeat(3,1fr);gap:.65rem 1.1rem;margin:0}.glossary div{border-top:1px solid var(--line);padding:.6rem 0}.glossary dt{color:var(--mint);font-weight:700}.glossary dd{margin:0;color:var(--quiet);font-size:.91rem}.quiz details{margin-top:.5rem;border-top:1px solid var(--line);padding:.65rem 0}.quiz summary{cursor:pointer;font-weight:650}.quiz details p{margin:.45rem .1rem 0}.sources{margin:.6rem 0 0;padding-left:1.45rem}.sources li{margin:.38rem 0;color:var(--quiet)} .bottom{padding:1.1rem 0 2rem;color:var(--quiet);font-size:.87rem}
+@media(max-width:860px){.wrap{width:min(100% - 38px,1240px)}.section-header{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}.top .wrap{min-height:52px}.top nav{gap:.8rem}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.flow li:nth-child(2)::after{display:none}.room-layout{grid-template-columns:1fr 1fr}.hero .wrap{gap:4px}.hero-art figcaption{font-size:.64rem}}
+@media(max-width:620px){.wrap{width:calc(100% - 28px)}.hero .wrap,.room-layout,.split,.pair,.cards,.glossary{grid-template-columns:1fr}.top .wrap{align-items:start;display:block;padding:.4rem 0 .1rem}.top nav{flex-wrap:wrap;overflow:visible;gap:.18rem .72rem;padding:.25rem 0 .45rem}.top nav a{font-size:.76rem;padding:0}html{scroll-padding-top:110px}.top nav a:first-child{padding-left:0}.hero h1{font-size:clamp(3.9rem,15vw,6rem)}.hero .wrap{gap:1.45rem}.hero-art canvas{height:215px}.section-header{margin-bottom:1.25rem}.chapter{padding-block:3.2rem}.flow{gap:9px}.flow li{padding:.68rem}.flow li:not(:last-child)::after{display:none}.flow h3{font-size:.95rem}.flow p{font-size:.82rem}.table-scroll{max-width:100%}.room-layout{gap:1rem}.room-map{min-height:270px}.chroma-grid{gap:.35rem} h2{font-size:clamp(2.45rem,9vw,3.9rem)} th,td{padding:.6rem .7rem}.chart{height:195px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{.top,.hero-links,.interactive-actions{display:none}body{background:white;color:#141719}.chapter,.chapter:nth-of-type(even),.hero,.panel,.lab{background:white;color:#111}.chapter{padding:25px 0;break-inside:auto}a,.panel p,.lab p,.lead,.small,.hero .intro,td{color:#222}.wrap{width:100%}.panel,.lab,.room-map,.flow{break-inside:avoid}}
+.warning{color:var(--red)!important}.formula{padding:1rem;background:var(--deep);border-radius:7px;overflow:auto;color:var(--ink);font:.81rem/1.55 var(--mono);margin:.8rem 0}.pixel-swatches{display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin:.8rem 0}.pixel-swatches b,.pixel-swatches output{display:block;font-size:.76rem}.pixel-swatches output{color:var(--quiet)}.pixel-swatch{height:62px;background:#303030;border-radius:5px;border:1px solid #697275;margin-bottom:.35rem}.matrix-swatch{margin:.8rem 0 .5rem}.residual{display:grid;gap:.34rem;margin:.7rem 0}.residual-row{display:grid;grid-template-columns:6.5rem repeat(6,minmax(0,1fr));gap:.28rem;align-items:center}.residual-row b{font-size:.76rem;font-weight:650}.residual-row span{font:.68rem/1 var(--mono);min-height:1.65rem;display:grid;place-items:center;border-radius:3px;background:#273439;color:var(--ink)}@media(max-width:620px){.residual-row{grid-template-columns:4.5rem repeat(6,minmax(0,1fr));gap:.2rem}.residual-row b{font-size:.68rem}.formula{font-size:.7rem}}
+.bed-patch{margin:.85rem 0;display:grid;gap:.48rem}.bed-patch-head{display:grid;grid-template-columns:1.4fr 1fr 1.2fr;gap:.5rem;color:var(--quiet);font:.71rem var(--mono);text-transform:uppercase;letter-spacing:.05em}.bed-patch-head span:nth-child(2){text-align:center}.bed-route{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(10px,.3fr) minmax(2rem,.5fr) minmax(10px,.3fr) minmax(0,1.2fr);align-items:center}.bed-route button{font-size:.83rem;text-align:left;padding:.48rem .65rem}.bed-wire{position:relative;border-top:1px solid var(--line);height:1px}.bed-wire::after{content:"";position:absolute;right:0;top:-4px;width:5px;height:5px;border-top:1px solid var(--line);border-right:1px solid var(--line);rotate:45deg}.bed-channel{display:grid;place-items:center;min-height:2rem;border-radius:5px;background:var(--deep);border:1px solid var(--line);color:var(--quiet);font:.84rem var(--mono)}.bed-destination{margin-left:.34rem;font-size:.85rem;color:var(--quiet)}.bed-route.is-active .bed-wire{border-color:var(--mint)}.bed-route.is-active .bed-wire::after{border-color:var(--mint)}.bed-route.is-active .bed-channel,.bed-route.is-active .bed-destination{color:var(--mint);font-weight:700}.bed-route.is-active .bed-channel{border-color:var(--mint)}@media(max-width:620px){.bed-patch-head{font-size:.61rem}.bed-route button,.bed-destination{font-size:.73rem}.bed-route button{padding:.42rem}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the guide</a>
+<header class="top"><div class="wrap">
+  <a href="#top" class="brand"><span class="brand-dot"></span>CineAdapt Field Guide</a>
+  <nav aria-label="Chapters"><a href="#map">Signal path</a><a href="#audio">Audio codecs</a><a href="#atmos">Atmos room</a><a href="#speakers">Speakers</a><a href="#video">Video codecs</a><a href="#hdr">HDR</a><a href="#math">Math labs</a><a href="#delivery">Playback</a></nav>
+</div></header>
+<main id="main">
+  <div class="hero" id="top"><div class="wrap">
+    <div><p class="kicker">A guide to digital cinema</p>
+      <h1>Inside<br>the <em>signal</em></h1>
+      <p class="intro">Follow a movie from encoded pixels and sound samples to the screen, speakers and AirPods. Move an Atmos object, see where its sound goes, and learn what survives each playback step.</p>
+      <div class="hero-links"><a class="filled" href="#listening-room">Explore the Atmos room ↓</a><a href="#map">Start with the signal path</a></div>
+    </div>
+    <figure class="hero-art">
+      <canvas id="hero-art" role="img" aria-label="Illustration of audio waveforms crossing three perspective planes, with a positioned sound object above a listening point."></canvas>
+      <figcaption><span>WAVEFORM · SIGNAL</span><span>POSITION · RENDER</span></figcaption>
+    </figure>
+  </div></div>
+
+  <section class="chapter" id="map"><div class="wrap">
+    <header class="section-header"><div><span class="kicker">01 / Fundamentals</span><h2>One movie,<br>many layers.</h2></div><p class="lead">An MKV can hold a HEVC picture, a TrueHD Atmos track and subtitles. Each label answers a different question, and each can have a different compatibility limit.<sup><a href="#ref-matroska">1</a></sup></p></header>
+    <ol class="flow">
+      <li><span class="mono">.MKV</span><h3>Container</h3><p>Holds tracks, timestamps, subtitles, chapters and languages. MP4, MOV and WebM are other containers.</p></li>
+      <li><span class="mono">HEVC + TRUEHD</span><h3>Codecs</h3><p>Define how to recover pictures or samples from compressed bitstreams.</p></li>
+      <li><span class="mono">VISION + ATMOS</span><h3>Presentation data</h3><p>HDR mapping data and spatial audio instructions help define how the content should be played.</p></li>
+      <li><span class="mono">OLED + AIRPODS</span><h3>Output</h3><p>The renderer adapts picture and audio to the display, speaker layout or headphones.</p></li>
+    </ol>
+    <div class="pair section-gap">
+      <article class="panel"><h3>Encoding, decoding and rendering</h3><p><strong>Encode</strong> a signal into a representation. <strong>Decode</strong> it back into usable pixels, samples or objects. <strong>Render</strong> those to a particular device. The same decoded object can feed four ceiling speakers or a binaural headphone mix.</p></article>
+      <article class="panel"><h3>Remux, transcode and passthrough</h3><p>A <strong>remux</strong> changes the wrapper while copying selected encoded tracks. A <strong>transcode</strong> encodes again, possibly losing detail or metadata. <strong>Passthrough</strong> sends an encoded stream unchanged to another component for decoding, when the whole route accepts it.</p></article>
+    </div>
+  </div></section>
+
+  <section class="chapter" id="audio"><div class="wrap">
+    <header class="section-header"><div><span class="kicker">02 / Audio encoding</span><h2>From waves<br>to samples.</h2></div><p class="lead">PCM describes the sample values themselves. A codec can store them exactly, approximate them to save bandwidth, or carry a spatial presentation alongside them.<sup><a href="#ref-flac">2</a></sup><sup><a href="#ref-truehd">3</a></sup></p></header>
+    <div class="split">
+      <article class="panel"><h3>Audio format tree</h3>
+        <ul class="tree"><li><span class="tree-root">Digital audio</span><ul>
+          <li><strong>Uncompressed samples</strong><ul><li>Linear PCM <small>Mixing desks, WAV and AIFF files, audio engines, multichannel output.</small></li></ul></li>
+          <li><strong>Lossless compression</strong><ul><li>FLAC and ALAC <small>Music libraries and archival copies of PCM.</small></li><li>TrueHD and DTS-HD Master Audio <small>High-quality disc delivery. Some streams also carry immersive data.</small></li></ul></li>
+          <li><strong>Lossy compression</strong><ul><li>AAC, Opus, MP3 and Vorbis <small>Music, web playback, and communications.</small></li><li>AC-3, E-AC-3, AC-4 and DTS core <small>TV, streaming and home theater. Codec variants and profiles matter.</small></li></ul></li>
+        </ul></li></ul>
+      </article>
+      <article class="lab" aria-labelledby="pcm-title"><div class="figure-label"><h3 id="pcm-title">PCM bandwidth calculator</h3><span class="small">Before compression</span></div>
+        <p><strong>Sample rate</strong> is measurements per second per channel. <strong>Bit depth</strong> is the precision of each integer sample. <strong>Bitrate</strong> is bits per second across the whole stream.</p>
+        <div class="controls"><label>Sample rate<select id="pcm-rate"><option value="44100">44.1 kHz</option><option value="48000" selected>48 kHz</option><option value="96000">96 kHz</option><option value="192000">192 kHz</option></select></label>
+          <label>Sample depth<select id="pcm-depth"><option value="16">16-bit</option><option value="24" selected>24-bit</option><option value="32">32-bit</option></select></label>
+          <label>Channels<select id="pcm-ch"><option value="1">1 mono</option><option value="2" selected>2 stereo</option><option value="6">6 (5.1)</option><option value="8">8 (7.1)</option><option value="12">12 (7.1.4 render)</option></select></label></div>
+        <output id="pcm-result" class="big-value" aria-live="polite">2.304 Mb/s</output>
+        <p class="small" id="pcm-detail">48,000 × 24 × 2. About 1.04 GB per hour, excluding packaging.</p>
+        <p class="small">A sample rate of 48 kHz can represent frequencies below 24 kHz under ideal sampling. A higher rate or depth cannot recover data already removed by a previous encode.</p>
+      </article>
+    </div>
+    <div class="table-scroll wide-table section-gap" tabindex="0" role="region" aria-label="Audio codecs, uses and tradeoffs"><table>
+      <thead><tr><th>Format</th><th>Where you see it</th><th>Why it fits</th></tr></thead><tbody>
+      <tr><th>PCM / LPCM</th><td>Recording, editing, system playback, HDMI</td><td>Direct samples. Easy to process and compare. Large files and transport requirements grow with channel count, rate and depth.</td></tr>
+      <tr><th>FLAC / ALAC</th><td>Lossless music and archives</td><td>Smaller than raw PCM for many signals. Decoding recovers the original PCM samples.<sup><a href="#ref-flac">2</a></sup></td></tr>
+      <tr><th>AAC / HE-AAC</th><td>Music, MP4, broadcasting, streaming</td><td>Efficient lossy delivery. AAC-LC is common, and HE-AAC has tools for low-bitrate use.</td></tr>
+      <tr><th>MP3 / Vorbis / Opus</th><td>Legacy music, open web formats, voice and live calls</td><td>MP3 has broad legacy support. Vorbis is used in Ogg and WebM ecosystems. Opus balances low delay, speech and music.<sup><a href="#ref-opus">4</a></sup></td></tr>
+      <tr><th>Dolby Digital (AC-3)</th><td>DVD, broadcast, legacy surround</td><td>Compact, widely implemented channel audio. A common presentation is 5.1.</td></tr>
+      <tr><th>Dolby Digital Plus (E-AC-3)</th><td>Streaming, TV and OTT apps</td><td>More efficient delivery than AC-3 in many uses. A stream can contain ordinary channel audio or Dolby Atmos using Joint Object Coding (JOC).<sup><a href="#ref-joc">5</a></sup></td></tr>
+      <tr><th>Dolby TrueHD</th><td>Blu-ray and UHD Blu-ray, local remuxes</td><td>Lossless compression for the coded presentation. It can also carry Atmos. Compatible decoding may expose a 7.1 channel render without separate objects.<sup><a href="#ref-truehd">3</a></sup></td></tr>
+      <tr><th>Dolby AC-4</th><td>Some next-generation broadcast and distribution systems</td><td>Supports different presentations, such as language and dialogue options, depending on the service and decoder.<sup><a href="#ref-dolby">6</a></sup></td></tr>
+      <tr><th>DTS, DTS-HD, DTS:X</th><td>Discs, receivers, movie libraries</td><td>DTS core and DTS-HD High Resolution are lossy. DTS-HD Master Audio has a lossless presentation. DTS:X is an immersive format used in compatible DTS bitstreams.<sup><a href="#ref-dts">7</a></sup></td></tr>
+      </tbody></table></div>
+    <div class="callout"><strong>Decoding to PCM preserves the samples supplied by the decoder.</strong> When the source was lossy, those samples already reflect the lossy encode. When the selected presentation is ordinary channel PCM, there is no separate object track or spatial metadata in those channels.</div>
+  </div></section>
+
+  <section class="chapter" id="atmos"><div class="wrap">
+    <header class="section-header"><div><span class="kicker">03 / Spatial audio</span><h2>Place the sound.</h2></div><p class="lead">Dolby is a company and a family of technologies. Dolby Digital, Digital Plus and TrueHD are audio codecs. Atmos describes an immersive presentation. Dolby Vision describes an HDR picture system.<sup><a href="#ref-dolby">6</a></sup></p></header>
+    <div class="pair">
+      <article class="panel"><h3>Bed · fixed channel roles</h3><p>A bed groups audio into predetermined channels. Put dialogue in the center and crowd ambience in surrounds. A common Atmos authoring bed is 7.1.2, with two overhead bed channels. The renderer maps those roles onto the actual room.<sup><a href="#ref-beds">8</a></sup></p></article>
+      <article class="panel"><h3>Object · sound plus placement</h3><p>A helicopter object can carry a sound signal and metadata describing a timed path from front-left to overhead and rear-right. Position, level and sometimes size or other properties guide the renderer. An object may use several speakers at once, and spatial coding can combine elements for delivery.<sup><a href="#ref-beds">8</a></sup><sup><a href="#ref-truehd">3</a></sup></p></article>
+    </div>
+    <div class="lab section-gap" id="listening-room">
+      <div class="figure-label"><h3>Interactive listening room</h3><span class="small">Top view · screen at the front</span></div>
+      <div class="room-layout">
+        <div class="room-panel">
+          <label class="field" for="layout"><span class="field-head"><b>Room layout</b></span><select id="layout">
+            <option value="2.0">2.0 · Stereo</option><option value="3.1">3.1 · Front stage</option><option value="5.1">5.1 · Surround</option><option value="7.1">7.1 · Side and rear surrounds</option><option value="5.1.2">5.1.2 · Two heights</option><option value="7.1.4" selected>7.1.4 · Four heights</option><option value="9.1.6">9.1.6 · Wides and six heights</option>
+          </select></label>
+          <p id="layout-info" class="small section-gap">Seven ear-level speakers, one LFE channel and four overhead channels.</p>
+          <div class="room-map" id="room" aria-label="Interactive speaker layout"><span class="screen">SCREEN</span><span class="listener" aria-label="Listener">YOU</span><span class="object" id="room-object" aria-hidden="true"></span></div>
+          <div class="legend"><span><i class="swatch"></i>Ear level</span><span><i class="swatch height"></i>Overhead</span><span><i class="swatch bass"></i>Example sub</span><span>◆ Object</span></div>
+          <div class="room-info" id="speaker-info" aria-live="polite"><strong>Choose a speaker.</strong><p class="small">See its job and how it relates to the layout.</p></div>
+        </div>
+        <div class="room-panel">
+          <div class="scene-buttons" role="group" aria-label="Sound example"><button type="button" data-scene="object" aria-pressed="true">Helicopter object</button><button type="button" data-scene="bed" aria-pressed="false">Bed stem</button><button type="button" data-scene="lfe" aria-pressed="false">Explosion LFE</button></div>
+          <p id="scene-note" class="small" aria-live="polite">Move the helicopter and watch which speakers contribute.</p>
+          <div class="room-controls" id="position-controls">
+            <label class="field"><span class="field-head">Left ↔ right <output id="pos-x-value"></output></span><input type="range" id="pos-x" min="-100" max="100" value="-45"></label>
+            <label class="field"><span class="field-head">Front ↔ rear <output id="pos-y-value"></output></span><input type="range" id="pos-y" min="0" max="100" value="34"></label>
+            <label class="field"><span class="field-head">Ear level ↔ overhead <output id="pos-z-value"></output></span><input type="range" id="pos-z" min="0" max="100" value="75"></label>
+          </div>
+          <div class="altitude" id="height-graph" aria-hidden="true"><span>OVERHEAD</span><span>EAR LEVEL</span><i class="object" id="height-object"></i></div>
+          <div class="controls interactive-actions"><button type="button" class="primary" id="fly">Animate flyover</button><button type="button" id="stereo-demo">Play stereo pan</button></div>
+          <p id="audio-status" class="small" aria-live="polite">The optional stereo demo plays a short, soft generated sound. The overhead movement is shown visually.</p>
+          <div id="speaker-mix" class="mix" aria-label="Illustrative speaker gains"></div>
+          <p class="small">The bars show a simplified position-to-speaker model. Real Atmos renderers use their own mapping, room configuration, level and delay calibration, and headphone processing.</p>
+        </div>
+      </div>
+    </div>
+    <div class="lab section-gap" id="bed-routing">
+      <div class="figure-label"><h3>Four sounds through a 7.1.2 bed</h3><span class="small">Select a stem to light its route</span></div>
+      <p>A mixer can place several tracks into the same channel. This four-stem example assigns each sound to a different fixed role. The room above shows what that choice feeds in its selected layout.</p>
+      <div class="bed-patch" aria-label="Four example bed stems and their channel assignments">
+        <div class="bed-patch-head" aria-hidden="true"><span>Source stem</span><span>Bed channel</span><span>One matching speaker</span></div>
+        <div class="bed-route" data-bed-row="score">
+          <button type="button" data-bed="score" aria-pressed="false">Left-side score</button><span class="bed-wire" aria-hidden="true"></span><b class="bed-channel">L</b><span class="bed-wire" aria-hidden="true"></span><span class="bed-destination">Front left</span>
+        </div>
+        <div class="bed-route is-active" data-bed-row="dialogue">
+          <button type="button" data-bed="dialogue" aria-pressed="true">Screen dialogue</button><span class="bed-wire" aria-hidden="true"></span><b class="bed-channel">C</b><span class="bed-wire" aria-hidden="true"></span><span class="bed-destination">Center</span>
+        </div>
+        <div class="bed-route" data-bed-row="crowd">
+          <button type="button" data-bed="crowd" aria-pressed="false">Crowd to the right</button><span class="bed-wire" aria-hidden="true"></span><b class="bed-channel">Rs</b><span class="bed-wire" aria-hidden="true"></span><span class="bed-destination">Right surround</span>
+        </div>
+        <div class="bed-route" data-bed-row="rain">
+          <button type="button" data-bed="rain" aria-pressed="false">Rain above the left seats</button><span class="bed-wire" aria-hidden="true"></span><b class="bed-channel">Lts</b><span class="bed-wire" aria-hidden="true"></span><span class="bed-destination">Left overhead</span>
+        </div>
+      </div>
+      <p id="bed-feedback" class="small" aria-live="polite">Screen dialogue is assigned to the center bed channel.</p>
+      <p class="small">A bed can contain many sounds at once. A renderer may map a bed role to multiple physical speakers or fold it into fewer speakers. Compare rain assigned to this fixed overhead bed channel with a single raindrop authored as a moving object.<sup><a href="#ref-beds">8</a></sup></p>
+    </div>
+    <div class="callout"><strong>One immersive mix, several delivery forms.</strong> Streaming often uses Dolby Digital Plus with JOC. Disc releases can use TrueHD Atmos. Dolby MAT can carry decoded audio with Atmos metadata over a supported route, such as a compatible HDMI chain. A 7.1 compatibility mix can already contain rendered contributions from objects, even though it provides no separate objects to move at playback.<sup><a href="#ref-joc">5</a></sup><sup><a href="#ref-truehd">3</a></sup><sup><a href="#ref-mat">9</a></sup></div>
+  </div></section>
+
+  <section class="chapter" id="speakers"><div class="wrap">
+    <header class="section-header"><div><span class="kicker">04 / Playback hardware</span><h2>Where the<br>audio goes.</h2></div><p class="lead">A <strong>channel</strong> is an audio signal. A <strong>speaker position</strong> is where sound is reproduced. A <strong>driver</strong> is the part of a cabinet that moves air. One channel can feed several drivers.<sup><a href="#ref-layout">10</a></sup></p></header>
+    <div class="cards">
+      <article class="panel"><h3>Ear-level channels</h3><p><strong>L and R</strong> build the front image. <strong>C</strong> anchors screen dialogue. <strong>Surrounds</strong> add side coverage and ambience. A 7.1 layout adds distinct rear surrounds. A stereo mix can create a phantom center by playing suitable signals from L and R.</p></article>
+      <article class="panel"><h3>Height channels</h3><p>5.1.2 has two overhead or height positions, and 7.1.4 has four. Real overhead speakers, front/rear height speakers and up-firing modules produce different geometry. A height channel may carry rain, reverberation or the upper part of an object path.</p></article>
+      <article class="panel"><h3>What .1 means</h3><p>In a mix layout, <strong>.1</strong> is one dedicated low-frequency effects (LFE) channel. An AVR may feed it to one or several subwoofers. Product names such as “7.2.4” often count two sub outputs or cabinets rather than two separate LFE channels.<sup><a href="#ref-layout">10</a></sup></p></article>
+    </div>
+    <div class="split section-gap">
+      <article class="lab"><div class="figure-label"><h3>Bass management</h3><span class="small">One main channel, two destinations</span></div>
+        <label class="field"><span class="field-head"><b>Example crossover</b><output id="crossover-value">80 Hz</output></span><input id="crossover" type="range" min="40" max="160" value="80" step="5"></label>
+        <canvas id="crossover-chart" class="chart" role="img" aria-label="Bass-management graph. The low-pass path sends low frequencies to a subwoofer and the high-pass path sends the rest to the main speaker."></canvas>
+        <p class="legend"><span><i class="swatch height"></i> Redirected main-channel bass → sub</span><span><i class="swatch"></i> Main channel → speaker</span></p>
+        <p class="small">Illustrative filter curves, normalized. A main channel can contain bass even with LFE silent. The receiver can add redirected bass and the separate LFE signal at the sub output. Real slopes, filters, delay and gain vary.<sup><a href="#ref-bass">11</a></sup></p>
+      </article>
+      <article class="panel"><h3>Inside a three-way speaker</h3><p class="small">A cabinet crossover divides one speaker channel into frequency bands. It is a separate stage from AVR bass management.</p>
+        <div class="cabinet section-gap">
+          <div class="cabinet-art" aria-hidden="true"><div class="driver"></div><div class="driver mid"></div><div class="driver woofer"></div></div>
+          <p><b>Tweeter</b>A small driver handles high frequencies, including cymbal detail and consonants.</p>
+          <p><b>Midrange</b>A dedicated mid driver handles a middle band, often much of the voice range.</p>
+          <p><b>Woofer</b>A larger driver handles lower frequencies. A separate subwoofer extends deeper bass and may receive several channels’ redirected bass.</p>
+        </div>
+        <p class="small section-gap">A two-way cabinet often uses just a woofer and tweeter. An active speaker can split bands before dedicated amps. A passive cabinet commonly uses a network after the power amplifier.</p>
+      </article>
+    </div>
+    <ol class="flow section-gap" aria-label="Typical receiver-to-speaker chain">
+      <li><h3>Decode and render</h3><p>Recover channels or objects, then map them to the configured speaker positions.</p></li>
+      <li><h3>Manage bass and timing</h3><p>Apply crossover routing, level trims, speaker delays and room EQ when configured.</p></li>
+      <li><h3>Convert and amplify</h3><p>A DAC makes an analog waveform. The power amp supplies the energy to move the driver. A powered sub uses its own amplifier.</p></li>
+      <li><h3>Split driver bands</h3><p>Inside a multiway speaker, the crossover assigns frequency bands to the drivers. In an active design, this can happen before amplification.</p></li>
+    </ol>
+    <div class="pair section-gap">
+      <article class="panel"><h3>Calibration changes what you hear</h3><p>Distance settings align arrivals. Level trims balance speaker loudness at your seat. Room correction can compensate for some response problems. A second sub can help smooth bass across seats, depending on placement and calibration.</p></article>
+      <article class="panel"><h3>Dynamic range and clipping</h3><p>Dynamic range is the span between quieter and louder moments. Downmixing adds signals and can need headroom. Turning up a clipped signal cannot recover lost peaks. Night mode and loudness processing deliberately change the playback envelope.</p></article>
+    </div>
+    <div class="callout"><strong>Example.</strong> A bass note mixed into the front left can reach a subwoofer through bass management. A deep explosion can also have an intentional LFE signal. The tweeter reproduces the high-frequency part of its own speaker’s signal. It has no dedicated movie channel.</div>
+  </div></section>
+
+  <section class="chapter" id="video"><div class="wrap">
+    <header class="section-header"><div><span class="kicker">05 / Video encoding</span><h2>How a codec<br>saves a frame.</h2></div><p class="lead">Video encoders exploit detail repeated within a frame and motion repeated between frames. Compression can reduce bandwidth dramatically, especially at high resolutions.<sup><a href="#ref-video">12</a></sup><sup><a href="#ref-av1">13</a></sup></p></header>
+    <div class="split">
+      <article class="panel"><h3>Video format tree</h3>
+        <ul class="tree"><li><span class="tree-root">Digital picture</span><ul>
+          <li><strong>Camera and uncompressed workflows</strong><ul><li>Sensor RAW and uncompressed video <small>Different representations. RAW may itself be compressed and usually needs development into a viewable image.</small></li></ul></li>
+          <li><strong>Editing and preservation</strong><ul><li>ProRes / DNxHR <small>High-bitrate intermediate families designed for editing.</small></li><li>FFV1 <small>Lossless archival video where exact decoded pixels matter.</small></li></ul></li>
+          <li><strong>Delivery codecs</strong><ul><li>MPEG-2 / H.264 / HEVC <small>Discs, broadcast and streaming generations.</small></li><li>VP9 / AV1 / VVC <small>Web delivery and more recent compression standards.</small></li></ul></li>
+        </ul></li></ul>
+      </article>
+      <article class="panel"><h3>A group of pictures</h3><div class="gop" role="img" aria-label="Illustrative display order I, B, B, P, B, B, I."><span class="frame anchor">I</span><span class="frame">B</span><span class="frame">B</span><span class="frame pred">P</span><span class="frame">B</span><span class="frame">B</span><span class="frame anchor">I</span></div>
+        <p><strong>I</strong> frames use within-frame prediction. <strong>P</strong> and <strong>B</strong> pictures can reuse references from other pictures. The codec corrects the prediction with a <strong>residual</strong>. It may send pictures in a different order from presentation.</p>
+        <p>A seek often starts at a suitable random-access point before the target and decodes forward. Encoder choices such as GOP length trade compression efficiency against seek behavior and delay.</p>
+        <p class="small">An I picture can be intra-coded without guaranteeing every following picture can start a clean decode. Codecs define specific random-access points.</p>
+      </article>
+    </div>
+    <div class="table-scroll wide-table section-gap" tabindex="0" role="region" aria-label="Video codecs, uses and tradeoffs"><table><thead><tr><th>Codec</th><th>Common use</th><th>Tradeoff</th></tr></thead><tbody>
+      <tr><th>MPEG-2</th><td>DVD, legacy broadcasts and archives</td><td>Established playback base. Often uses more bits than newer delivery codecs for similar quality.</td></tr>
+      <tr><th>H.264 / AVC</th><td>Video calls, web video, 1080p discs and downloads</td><td>Broad compatibility and mature hardware decode. Often the best delivery choice for older devices.<sup><a href="#ref-video">12</a></sup></td></tr>
+      <tr><th>H.265 / HEVC</th><td>UHD Blu-ray, 4K streaming, phone recordings</td><td>Efficient high-resolution delivery. Main 10 is a common route for HDR video. Profile and decoder support vary.<sup><a href="#ref-video">12</a></sup><sup><a href="#ref-hls">14</a></sup></td></tr>
+      <tr><th>VP9 / AV1</th><td>Large browser and streaming platforms</td><td>Efficient web delivery. AV1 is an open AOMedia codec. Devices without hardware support may spend more power decoding it.<sup><a href="#ref-av1">13</a></sup></td></tr>
+      <tr><th>H.266 / VVC</th><td>UHD and other demanding delivery scenarios</td><td>Designed for further coding efficiency. Check encoder, decoder and device support for a real deployment.<sup><a href="#ref-vvc">15</a></sup></td></tr>
+      <tr><th>ProRes / DNxHR / FFV1</th><td>Editing intermediates and archival workflows</td><td>Intra-focused editing codecs can trade file size for responsive timeline work. FFV1 is a separate lossless archival codec.<sup><a href="#ref-edit">16</a></sup><sup><a href="#ref-ffv1">17</a></sup></td></tr>
+      </tbody></table></div>
+    <div class="pair section-gap">
+      <article class="panel"><h3>What the encoder throws away</h3><p>Lossy quantization coarsens some differences the decoder would otherwise reconstruct. At too few bits, watch for banding in skies, blocks around motion and fine texture disappearing. Resolution or a larger file alone cannot tell you the source grade or encode quality.</p></article>
+      <article class="lab"><h3>Estimate a movie’s payload size</h3><label class="field"><span class="field-head">Combined bitrate <output id="video-rate-label">60 Mb/s</output></span><input id="video-rate" type="range" min="3" max="100" value="60"></label><label class="field"><span class="field-head">Runtime <output id="video-length-label">3.0 h</output></span><input id="video-length" type="range" min="0.5" max="4" step="0.25" value="3"></label><output id="video-size" class="big-value" aria-live="polite">81.0 GB</output><p class="small">Average Mb/s × seconds ÷ 8 ÷ 1,000. Add container overhead and any tracks you excluded. Peaks matter for sustained playback and seek recovery.</p></article>
+    </div>
+  </div></section>
+
+  <section class="chapter" id="hdr"><div class="wrap">
+    <header class="section-header"><div><span class="kicker">06 / Picture fidelity</span><h2>HDR is more<br>than “10-bit”.</h2></div><p class="lead">Think of bit depth as the number of possible code values and HDR as the luminance and color system those values describe. A 10-bit picture can be SDR, and an HDR signal still needs a display that can show it well.<sup><a href="#ref-itu">18</a></sup></p></header>
+    <div class="cards">
+      <article class="panel"><h3>Resolution and cadence</h3><p>3840 × 2160 is a grid size. Frames per second describe timing. A 23.976 fps source remains 23.976 even on a 60 Hz panel. Uneven frame repeats can cause cadence judder, while missed deadlines are a separate source of dropped frames.</p></article>
+      <article class="panel"><h3>Bit depth and transfer</h3><p>8-bit has 256 nominal codes per component, 10-bit has 1,024, and 12-bit has 4,096. Range conventions can reserve some codes. The transfer function determines which values represent dark or bright tones.</p></article>
+      <article class="panel"><h3>Color and chroma</h3><p>Primaries define a color gamut. A matrix maps between representations such as Y′CbCr and RGB. The chroma ratio tells you how often color difference is sampled relative to luma.</p></article>
+    </div>
+    <div class="pair section-gap">
+      <article class="panel"><h3>Chroma sampling</h3><p>Each grid cell below is a luma sample. The dots represent shared chroma sample groups in a conceptual 4 × 2 patch. Actual chroma siting can vary by format.</p>
+        <div class="chroma-grid section-gap">
+          <div><b class="chroma-dots">4:4:4</b><div class="chroma" aria-label="Eight chroma points for eight luma samples" role="img"></div><small>Full color resolution</small></div>
+          <div><b class="chroma-dots">4:2:2</b><div class="chroma" style="--cx:36px" aria-label="Four chroma points for eight luma samples" role="img"></div><small>Half horizontally</small></div>
+          <div><b class="chroma-dots">4:2:0</b><div class="chroma" style="--cx:36px;--cy:36px" aria-label="Two chroma points for eight luma samples" role="img"></div><small>Half in both directions</small></div>
+        </div>
+        <p class="small section-gap">4:2:0 is common in movie delivery. 4:2:2 and 4:4:4 can help certain production tasks, fine text or repeated compositing.</p>
+      </article>
+      <article class="lab"><div class="figure-label"><h3>Tone-mapping example</h3><span class="small">Illustration in nits</span></div>
+        <label class="field"><span class="field-head">Target display peak <output id="peak-value">500 nits</output></span><input type="range" id="peak" min="100" max="1500" step="50" value="500"></label>
+        <canvas id="tone-chart" class="chart" role="img" aria-label="Conceptual input-versus-output luminance graph comparing hard clipping with smooth highlight roll-off for the selected panel peak."></canvas>
+        <p class="legend"><span><i class="swatch height"></i> Hard clip</span><span><i class="swatch"></i> Smooth roll-off</span></p>
+        <p class="small">Both curves respect the peak. The smooth curve preserves differences above the knee at the cost of compression. A real display may also adapt color, near-black detail and ambient response.</p>
+      </article>
+    </div>
+    <div class="table-scroll wide-table section-gap" tabindex="0" role="region" aria-label="SDR and HDR formats"><table><thead><tr><th>Picture type</th><th>How it describes light</th><th>Where it fits</th></tr></thead><tbody>
+      <tr><th>SDR</th><td>Conventional reference brightness and contrast, often with BT.709 in HD delivery.</td><td>Broad compatibility. A good SDR grade can preserve scene detail and intentional dark tones.</td></tr>
+      <tr><th>HDR10</th><td>10-bit PQ, normally in a BT.2020 color container. Static mastering and light-level metadata can describe the program as a whole.</td><td>Widely used as a baseline HDR format, including on UHD Blu-ray. A TV can add its own scene analysis during playback.</td></tr>
+      <tr><th>HDR10+</th><td>HDR10-compatible base plus dynamic metadata for a scene or frame.</td><td>Compatible playback can use the dynamic guidance. Other HDR10 paths can use the base.<sup><a href="#ref-hdr10plus">19</a></sup></td></tr>
+      <tr><th>Dolby Vision</th><td>Profile-dependent picture encoding and dynamic metadata. Compatible renderers use it to adapt the grade to the display.</td><td>Streaming, disc and capture workflows use different profiles. Profile 5 has no HDR10-compatible base. 8.1 has one. Profile 7 disc tracks can have a separate enhancement layer.<sup><a href="#ref-dv">20</a></sup></td></tr>
+      <tr><th>HLG</th><td>Hybrid Log-Gamma, a relative HDR transfer system standardized with PQ in BT.2100.</td><td>Common in live broadcast workflows where a signal can be distributed without dynamic mastering metadata.<sup><a href="#ref-itu">18</a></sup></td></tr>
+      </tbody></table></div>
+    <div class="pair section-gap">
+      <article class="panel"><h3>Dolby Vision Profile 7</h3><p>Think <strong>base layer + enhancement layer + RPU</strong>. The base can play as HDR10. The RPU carries Dolby Vision processing data. A Full Enhancement Layer (FEL) can carry residual picture information. A Minimal Enhancement Layer (MEL) does not carry an equivalent full image residual. Display support for HDR10, Dolby Vision metadata and FEL reconstruction are distinct.</p></article>
+      <article class="panel"><h3>Reading HDR metadata</h3><p><strong>MaxCLL</strong> reports a maximum content light level. <strong>MaxFALL</strong> reports the maximum frame-average light level. <strong>Mastering display metadata</strong> describes the reference display used for the grade. Those fields can be absent or unreliable. Apple’s <strong>EDR headroom</strong> describes available brightness above SDR reference white in an Apple rendering path.<sup><a href="#ref-edr">21</a></sup></p></article>
+    </div>
+    <div class="callout"><strong>A dark shot alone cannot identify fake HDR.</strong> Compare the source transfer, range, levels and grade. A limited/full-range mismatch or inappropriate tone map can crush blacks. Lifting every shadow can also change an intentional grade.</div>
+  </div></section>
+
+  <section class="chapter" id="math"><div class="wrap">
+    <header class="section-header"><div><span class="kicker">07 / Implementation labs</span><h2>Work the numbers.</h2></div><p class="lead">Change the same input a decoder sees. Watch the code value, the calculation and the output move through the chain. The pictures in these labs are SDR previews of the calculations.</p></header>
+    <div class="split">
+      <article class="lab" id="pixel-lab"><div class="figure-label"><h3>Decode one gray pixel</h3><span class="small">Integer code → light</span></div>
+        <p>Start with a neutral gray. Both chroma components are centered, so the normalized luma code equals each nonlinear RGB component. The chosen transfer curve converts that code to light.</p>
+        <div class="controls">
+          <label>Transfer curve<select id="pixel-transfer" aria-label="Transfer curve"><option value="pq">PQ / HDR10</option><option value="sdr">SDR / BT.1886 example</option><option value="hlg">HLG / reference display</option></select></label>
+          <label>Signal depth<select id="pixel-depth"><option value="8">8 bit</option><option value="10" selected>10 bit</option><option value="12">12 bit</option></select></label>
+          <label>Source range<select id="pixel-range"><option value="limited">Limited / video</option><option value="full">Full</option></select></label>
+          <label>Decoder reads as<select id="pixel-read"><option value="tagged">Match source tag</option><option value="limited">Limited / video</option><option value="full">Full</option></select></label>
+        </div>
+        <label class="field"><span class="field-head"><b>Stored luma code</b><output id="pixel-code-label">512</output></span><input id="pixel-code" type="range" min="0" max="1023" value="512"></label>
+        <label class="field"><span class="field-head">Display peak in this example <output id="pixel-peak-label">500 nits</output></span><input id="pixel-peak" type="range" min="100" max="1500" step="50" value="500"></label>
+        <div class="controls interactive-actions"><button type="button" id="crush-demo">Load a crushed-black example</button><button type="button" id="mid-demo">Compare the same code in SDR and PQ</button></div>
+        <label class="small"><input type="checkbox" id="shadow-zoom"> Magnify dark tones in the preview</label>
+        <div class="pixel-swatches" id="pixel-swatches"><div><div class="pixel-swatch" id="pixel-correct"></div><b>Correct range</b><output id="pixel-correct-text"></output></div><div><div class="pixel-swatch" id="pixel-wrong"></div><b>Selected decoder range</b><output id="pixel-wrong-text"></output></div></div>
+        <p class="small" id="pixel-steps" aria-live="polite"></p>
+        <p class="small" id="pixel-note"></p>
+      </article>
+      <article class="panel">
+        <h3>The transfer math the player needs</h3>
+        <p>For limited-range luma, 8-bit uses black 16 and nominal white 235. Multiply both by four for 10-bit, giving 64 and 940. HDR’s brightest legal PQ code can describe much more light than a real TV can produce.</p>
+        <pre class="formula"><code>N = clamp((code − black) / (white − black), 0, 1)
+
+SDR example (zero black, 100-nit white)
+L = 100 × N^2.4
+
+PQ (SMPTE ST 2084 EOTF)
+p = N^(1/m₂)
+L = 10000 × [max(p − c₁, 0) / (c₂ − c₃p)]^(1/m₁)
+m₁ = 2610/16384,  m₂ = 2523/32
+c₁ = 3424/4096,  c₂ = 2413/128,  c₃ = 2392/128</code></pre>
+        <p><strong>Near-black experiment.</strong> Full-range 10-bit code 48 is above black. A decoder treating it as limited range subtracts 64, then clamps the result to zero. Using the correct codec or bit depth cannot fix a wrong range interpretation further down the pipeline.</p>
+        <p><strong>HLG.</strong> Its inverse signal curve is piecewise. BT.2100 then maps the recovered scene signal to display light. The lab uses a neutral, zero-black 1,000-nit reference display with a 1.2 system gamma. A different display can use a different adaptation.<sup><a href="#ref-itu">18</a></sup></p>
+        <p class="small">Swatches normalize computed light to the selected display peak, then encode that relative value as an sRGB gray. They illustrate contrast on this page. Your screen’s actual brightness is determined by your browser and hardware.</p>
+      </article>
+    </div>
+
+    <div class="pair section-gap">
+      <article class="lab"><div class="figure-label"><h3>Turn luma and chroma into RGB</h3><span class="small">Normalized nonlinear components</span></div>
+        <div class="controls"><label>Matrix<select id="matrix"><option value="709">BT.709</option><option value="2020">BT.2020 non-constant luminance</option></select></label></div>
+        <label class="field"><span class="field-head">Y′ · luma <output id="matrix-y-label">0.50</output></span><input id="matrix-y" type="range" min="0" max="100" value="50"></label>
+        <label class="field"><span class="field-head">Cb · blue difference <output id="matrix-cb-label">−0.12</output></span><input id="matrix-cb" type="range" min="-50" max="50" value="-12"></label>
+        <label class="field"><span class="field-head">Cr · red difference <output id="matrix-cr-label">+0.22</output></span><input id="matrix-cr" type="range" min="-50" max="50" value="22"></label>
+        <div class="pixel-swatch matrix-swatch" id="matrix-color" role="img" aria-label="Color proxy for the computed RGB components"></div>
+        <output class="mono" id="matrix-result" aria-live="polite"></output>
+        <p class="small">For BT.709, Kᵣ = .2126 and Kᵦ = .0722. For BT.2020, use .2627 and .0593. Compute <strong>R′ = Y′ + 2(1−Kᵣ)Cr</strong>, <strong>B′ = Y′ + 2(1−Kᵦ)Cb</strong>, and <strong>G′ = (Y′−KᵣR′−KᵦB′)/(1−Kᵣ−Kᵦ)</strong>. Color-managed rendering subsequently applies the transfer and gamut conversion. This swatch is a simple clipped RGB proxy.<sup><a href="#ref-itu">18</a></sup></p>
+      </article>
+      <article class="lab"><div class="figure-label"><h3>Encode a moving edge</h3><span class="small">Six luma samples</span></div>
+        <p>A bright bar moves one pixel right. The encoder reuses the previous frame and sends a motion prediction plus the remaining differences.</p>
+        <div class="residual" id="pixel-residual" aria-label="Prediction, residual and reconstruction"></div>
+        <label class="field"><span class="field-head">Quantization step <output id="q-step-label">8</output></span><input id="q-step" type="range" min="1" max="16" value="8"></label>
+        <p class="small" id="residual-detail" aria-live="polite"></p>
+        <p class="small">Illustrative scalar math. Delivery codecs typically transform residual blocks, quantize coefficients and entropy-code the results. Keeping a residual exact makes this example reversible. Rounding it can save bits and change the reconstruction.<sup><a href="#ref-av1">13</a></sup></p>
+      </article>
+    </div>
+
+    <article class="lab section-gap" id="samples-lab">
+      <div class="figure-label"><h3>Sample an audio waveform</h3><span class="small">Time · amplitude · aliasing</span></div>
+      <div class="split">
+        <div><canvas class="chart" id="sample-chart" role="img" aria-label="Original analog sine wave and quantized digital sample points"></canvas>
+          <p class="legend"><span><i class="swatch"></i>Original sine</span><span><i class="swatch height"></i>Stored samples</span><span>Dashed · aliased sine when present</span></p></div>
+        <div>
+          <div class="controls"><label>Sample clock<select id="sample-clock"><option value="8000" selected>8 kHz</option><option value="16000">16 kHz</option><option value="48000">48 kHz</option></select></label>
+          <label>PCM depth<select id="sample-bits"><option value="4" selected>4-bit (exaggerated)</option><option value="8">8-bit</option><option value="16">16-bit</option><option value="24">24-bit</option></select></label></div>
+          <label class="field"><span class="field-head">Input tone <output id="sample-f-label">3.0 kHz</output></span><input id="sample-f" type="range" min="500" max="14000" value="3000" step="250"></label>
+          <button type="button" id="alias-demo" class="section-gap">Set 6 kHz into an 8 kHz sampler</button>
+          <p id="sample-detail" class="small section-gap" aria-live="polite"></p>
+        </div>
+      </div>
+      <p><strong>Sampling:</strong> at sample index <code>n</code>, take the sine at time <code>n / fₛ</code>. <strong>Quantizing:</strong> multiply the amplitude by the available signed code scale, round, then divide back. Increasing sample rate changes dot spacing. Increasing bit depth changes how far dots round up or down. A proper front end filters above half the sample rate to prevent this aliasing.</p>
+      <p class="small"><strong>Level math.</strong> For amplitude ratios use 20 × log₁₀(A₂/A₁). Half amplitude is about −6.02 dB. A simplified equal-power stereo pan uses gains √(1−p) and √p. At p=.25, left is .866 and right is .500, and their squared gains sum to 1. A spatial renderer goes further with layout and binaural cues.</p>
+    </article>
+
+    <div class="section-gap"><div class="figure-label"><h3>From decoded bytes to emitted light</h3><span class="small">Where hardware and software meet</span></div>
+      <ol class="flow">
+        <li><h3>Read the track</h3><p>Demux samples and read codec profile, timing, range, primaries, transfer and HDR metadata. The app decides which streams and layers to submit.</p></li>
+        <li><h3>Decode the video</h3><p>VideoToolbox can select fixed-function hardware or a different supported decoder. A hardware-only request fails if the session cannot get a compatible hardware decoder.<sup><a href="#ref-vt">24</a></sup></p></li>
+        <li><h3>Interpret the buffer</h3><p>A P010 buffer has a luma plane and interleaved chroma. A 10-bit code sits in the high bits of a 16-bit word, so <code>word &gt;&gt; 6</code> recovers the code. Format tags supply its meaning.<sup><a href="#ref-p010">25</a></sup></p></li>
+        <li><h3>Render to the panel</h3><p>The GPU or system compositor applies the image transform and schedules the frame. A panel and transport determine the available brightness, gamut, precision and refresh behavior.</p></li>
+      </ol>
+    </div>
+    <div class="panel quiz section-gap">
+      <h3>Your CineAdapt questions, put into practice</h3>
+      <details open><summary>Is HDR a hardware limitation or a software limitation?</summary><p><strong>Both can limit different stages.</strong> A decoder has to admit the codec, bit depth and profile. An app and OS have to preserve the format tags and metadata, apply the right transforms, and choose a compatible output mode. The physical panel limits peak brightness, black level, gamut and refresh. An SDR panel can show a tone-mapped HDR movie. A capable HDR panel can still receive an SDR render if the app or system chose that path.</p></details>
+      <details><summary>What did “hardware-only gate” and “HEVC hardware decoder” mean?</summary><p>HEVC is the compressed video language. A hardware decoder is a dedicated block that can reconstruct some HEVC profiles efficiently. A hardware-only gate is an app decision to accept a playback path only when the OS can create that accelerated session. <code>kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder</code> is the request. <code>kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder</code> reports the mode actually chosen. The HDR compositor and display still have separate work.<sup><a href="#ref-vt">24</a></sup></p></details>
+      <details><summary>Why can the app play HDR10 Base before it can handle Dolby Vision?</summary><p>When the source has a compatible base, it contains a valid HDR10 picture. The app can decode it at its original frame size and precision while skipping Dolby Vision data. An 8.1 track adds compatible dynamic processing data. A Profile 7 FEL track needs matched base and enhancement pictures plus processing data to reconstruct the full intended input. Decoding the two HEVC layers does not by itself combine them.</p></details>
+      <details><summary>Did the app compress my picture or lose detail?</summary><p>Hardware decoding reconstructs the coded picture. It does not re-encode the movie. Conversions after decoding can change the delivered image. Using an HDR10 base omits other source data. Tone mapping changes the luminance mapping. Scaling changes the pixel grid. Output bit-depth reduction can change code precision even when the app keeps the original compressed file untouched.</p></details>
+      <details><summary>Why did dark scenes look crushed while SDR just looked brighter?</summary><p>Try the crushed-black preset above. Range errors can erase close-to-black values, while an overall brightness change lifts almost everything. Other causes include the source grade, display black level and the chosen tone map. A dark screenshot alone cannot distinguish them or tell you whether a grade was converted from SDR. Check the actual waveform, range tags and renderer behavior.</p></details>
+      <details><summary>What did 93 drops out of 1,359 frames with zero rebuffers tell us?</summary><p>That is about 6.84% reported renderer drops in that sample. The app registered no buffer starvation there. That directs investigation toward frame readiness, decode, scheduling and presentation. It does not by itself place the fault in the SSD, Mac or app. At 24000/1001 fps, a frame is about 41.71 ms. A 60 Hz panel refreshes about every 16.67 ms, so smooth 24 fps presentation and dropped-frame diagnosis are separate problems.</p></details>
+      <details><summary>Why can full screen crop a movie?</summary><p>Aspect fit uses the smaller of output width ÷ source width and output height ÷ source height. For 3840 × 1608 video on a 2560 × 1664 display, the scale is ⅔. The fitted picture is 2560 × 1072, leaving about 296 pixels of black bar above and below. Fill uses the larger scale and can crop the sides. A change in an IMAX movie’s source framing is a separate case.</p></details>
+      <details><summary>Is E-AC-3 the real Atmos track? Why did TrueHD show 7.1 PCM?</summary><p>E-AC-3 is the technical name for Dolby Digital Plus. JOC identifies the Atmos-carrying variant. A 7.1 PCM readout on TrueHD can describe a compatibility render with contributions from the objects already mixed into channels. The independent object paths are absent from that delivery. In CineAdapt, the native Dolby Digital Plus handoff and the separate TrueHD Fixed object render are different routes.</p></details>
+      <details><summary>How can AirPods show two device channels and still play spatial audio?</summary><p>Two ear signals can encode a spatial impression. The input could be a native object scene, an app-rendered Fixed headphone mix, or a multichannel mix that macOS or iPadOS spatializes. The physical output channel count alone cannot distinguish those paths. Control Center’s Head Tracked setting describes a tracking effect on the active stream.</p></details>
+    </div>
+  </div></section>
+
+  <section class="chapter" id="delivery"><div class="wrap">
+    <header class="section-header"><div><span class="kicker">08 / Real playback</span><h2>Follow the<br>handoff.</h2></div><p class="lead">The best route depends on which data the player can recover and which the operating system, connector and destination can accept. Choose a track and an output to see a plausible chain.</p></header>
+    <div class="lab">
+      <div class="figure-label"><h3>Compare routes</h3><span class="small">Conceptual · compatibility varies by device</span></div>
+      <div class="route-form controls">
+        <label>Source track<select id="route-source"><option value="truehd">TrueHD Atmos</option><option value="joc">Dolby Digital Plus Atmos (JOC)</option><option value="ac3">Dolby Digital 5.1</option><option value="flac">FLAC 7.1</option><option value="dtsx">DTS:X</option></select></label>
+        <label>Target output<select id="route-target"><option value="airpods">AirPods</option><option value="avr">Capable HDMI receiver</option><option value="pcm">7.1 PCM output</option><option value="speaker">Built-in tablet speakers</option></select></label>
+      </div>
+      <ol class="flow" id="route-flow" aria-label="Selected audio signal path">
+        <li><h3>Source</h3><p id="route-a">TrueHD Atmos</p></li><li><h3>Handoff</h3><p id="route-b">Decode the original bed and objects when supported.</p></li><li><h3>Render</h3><p id="route-c">Map the scene to binaural audio.</p></li><li><h3>Output</h3><p id="route-d">AirPods play the headphone render.</p></li>
+      </ol>
+      <p class="route-detail" id="route-detail" aria-live="polite"><b>Quality boundary.</b> Headphone output uses the spatial render. Live head tracking depends on the specific application and OS playback route.</p>
+    </div>
+    <div class="cards section-gap">
+      <article class="panel"><h3>HDMI, ARC and eARC</h3><p>A receiver can decode the original bitstream over a supported HDMI route or accept already decoded multichannel PCM. HDMI eARC can carry higher-bandwidth audio formats, including TrueHD and multichannel PCM, when the source, TV and receiver support the complete path. Ordinary ARC and optical have stricter bandwidth or format limits.<sup><a href="#ref-hdmi">22</a></sup></p></article>
+      <article class="panel"><h3>Headphones and soundbars</h3><p>A binaural render uses timing, level and spectral cues at the two ears to suggest direction. A head-tracked renderer updates those cues as you turn. A soundbar may use multiple drivers, reflections or virtualization. Driver count and physical channel placement are different facts.</p></article>
+      <article class="panel"><h3>What to verify in CineAdapt</h3><p>Compare source, handoff and output. The label for original E-AC-3 says what was submitted to the system. Fixed TrueHD object mode is a local object render. Control Center’s <strong>Multichannel</strong> mode can spatialize a PCM mix, even when separate Atmos objects are absent.<sup><a href="#ref-apple-airpods">23</a></sup></p></article>
+    </div>
+    <div class="pair section-gap">
+      <article class="panel"><h3>Pick the format for the job</h3><p>For wide compatibility, a common starting point is H.264 + AAC in MP4. For a 4K HDR service, HEVC Main 10 or AV1 can save bandwidth on matching devices. For editing, an intraframe intermediate such as ProRes makes timeline access easier. For a disc remux, preserve selected original streams in a compatible container.<sup><a href="#ref-hls">14</a></sup><sup><a href="#ref-edit">16</a></sup></p></article>
+      <article class="panel"><h3>Read CineAdapt’s small test file</h3><p><strong>H.264 · 96 × 64</strong> describes how the picture was compressed and its pixel grid. <strong>FLAC · 2 channels · 48 kHz</strong> describes the lossless stereo audio stream and its sample rate. Those are separate tracks with separate jobs.</p></article>
+    </div>
+    <div class="callout"><strong>Read a real movie label.</strong> “2160p HEVC Main 10 · Dolby Vision 8.1 · E-AC-3 JOC 5.1” describes resolution, video codec/profile, HDR presentation, and the audio track’s codec and compatible channel presentation. None of those fields specifies what your particular display or speakers actually received.</div>
+  </div></section>
+
+  <section class="chapter" id="review"><div class="wrap">
+    <header class="section-header"><div><span class="kicker">09 / Review</span><h2>Put it together.</h2></div><p class="lead">Use the same questions every time you inspect a movie. What was encoded? What did the player hand off? What did the device actually render?</p></header>
+    <div class="split">
+      <article class="panel quiz"><h3>Check your understanding</h3>
+        <details><summary>Can an MKV contain Atmos and SDR picture?</summary><p>Yes. MKV is the container. The audio presentation and video transfer are independent tracks or properties.</p></details>
+        <details><summary>Does “Dolby Digital Plus 5.1” guarantee Atmos?</summary><p>No. A plain E-AC-3 track can contain 5.1 channel audio. An Atmos-capable DD+ JOC track adds object-coding data.</p></details>
+        <details><summary>Can a sub play bass without an LFE signal?</summary><p>Yes. Bass management can redirect the low frequencies from other channels to the subwoofer.</p></details>
+        <details><summary>Can TrueHD decode losslessly and still lose object control?</summary><p>Yes. A decoder can recover the channel presentation losslessly while delivering only channel PCM, without separate object positions.</p></details>
+        <details><summary>Does changing an MKV to MP4 convert TrueHD into JOC?</summary><p>No. This would be a remux if the audio bytes were copied. A new encoded presentation needs an appropriate encode and an object-aware source.</p></details>
+        <details><summary>Is a 10-bit file automatically HDR?</summary><p>No. Check the transfer function, color signaling and mastering metadata. Bit depth describes the available code precision.</p></details>
+      </article>
+      <article class="panel"><h3>Glossary</h3>
+        <dl class="glossary section-gap">
+          <div><dt>AVR</dt><dd>Audio/video receiver.</dd></div><div><dt>DAC</dt><dd>Digital-to-analog converter.</dd></div>
+          <div><dt>JOC</dt><dd>Joint Object Coding in E-AC-3.</dd></div><div><dt>LFE</dt><dd>Low-frequency effects channel.</dd></div>
+          <div><dt>RPU</dt><dd>Dolby Vision reference processing unit data.</dd></div><div><dt>FEL / MEL</dt><dd>Full or minimal enhancement layer.</dd></div>
+          <div><dt>PQ</dt><dd>Perceptual Quantizer for HDR luminance coding.</dd></div><div><dt>HLG</dt><dd>Hybrid Log-Gamma.</dd></div>
+          <div><dt>Nit</dt><dd>One candela per square meter.</dd></div><div><dt>eARC</dt><dd>Enhanced Audio Return Channel over HDMI.</dd></div>
+          <div><dt>Bed</dt><dd>Channel-based part of an immersive mix.</dd></div><div><dt>Binaural</dt><dd>Two-ear rendering with spatial cues.</dd></div>
+        </dl>
+      </article>
+    </div>
+    <details class="panel section-gap"><summary><strong>Primary sources and further reading</strong></summary>
+      <ol class="sources">
+        <li id="ref-matroska"><a href="https://www.matroska.org/technical/codec_specs.html">Matroska codec mappings</a></li>
+        <li id="ref-flac"><a href="https://www.rfc-editor.org/rfc/rfc9639.html">IETF RFC 9639 · FLAC</a></li>
+        <li id="ref-truehd"><a href="https://professional.dolby.com/siteassets/content-creation/dolby-atmos/dolby_atmos_renderer_guide.pdf">Dolby Atmos Renderer guide · spatial coding and TrueHD</a></li>
+        <li id="ref-opus"><a href="https://www.rfc-editor.org/info/rfc6716/">IETF RFC 6716 · Opus</a></li>
+        <li id="ref-joc"><a href="https://professionalsupport.dolby.com/s/article/What-is-Dolby-Digital-Plus-JOC-Joint-Object-Coding">Dolby · Digital Plus and JOC</a></li>
+        <li id="ref-dolby"><a href="https://professionalsupport.dolby.com/s/article/Dolby-Atmos-Professional-Glossary">Dolby professional glossary</a></li>
+        <li id="ref-dts"><a href="https://consumer.dts.com/production-tools/">DTS production tools and immersive encoding</a></li>
+        <li id="ref-beds"><a href="https://professionalsupport.dolby.com/s/article/What-are-Beds-and-Objects-in-Dolby-Atmos">Dolby · beds and objects</a></li>
+        <li id="ref-mat"><a href="https://www.dolby.com/experience/home-entertainment/articles/pcm-audio/">Dolby · PCM, bitstream and MAT</a></li>
+        <li id="ref-layout"><a href="https://www.dolby.com/siteassets/technologies/dolby-atmos/atmos-installation-guidelines-121318_r3.1.pdf">Dolby home theater speaker installation guidelines</a></li>
+        <li id="ref-bass"><a href="https://support.genelec.com/hc/en-us/articles/6937285854226-Does-the-crossover-frequency-affect-the-LFE-channel">Genelec · crossover and LFE</a></li>
+        <li id="ref-video"><a href="https://www.itu.int/rec/T-REC-H.264">ITU-T H.264</a> · <a href="https://www.itu.int/rec/T-REC-H.265">ITU-T H.265</a></li>
+        <li id="ref-av1"><a href="https://aomedia.org/specifications/av1/">AOMedia AV1 specification</a></li>
+        <li id="ref-hls"><a href="https://developer.apple.com/streaming/hls-authoring-specification-for-apple-devices.html">Apple HLS authoring specification</a></li>
+        <li id="ref-vvc"><a href="https://www.itu.int/rec/T-REC-H.266">ITU-T H.266 / VVC</a></li>
+        <li id="ref-edit"><a href="https://www.apple.com/final-cut-pro/docs/Apple_ProRes.pdf">Apple ProRes white paper</a></li>
+        <li id="ref-ffv1"><a href="https://www.rfc-editor.org/info/rfc9043/">IETF RFC 9043 · FFV1</a></li>
+        <li id="ref-itu"><a href="https://www.itu.int/rec/R-REC-BT.2100">ITU-R BT.2100 · PQ and HLG</a></li>
+        <li id="ref-hdr10plus"><a href="https://hdr10plus.org/hdr10-faq/">HDR10+ Technologies · base and dynamic metadata</a></li>
+        <li id="ref-dv"><a href="https://ott.dolby.com/OnDelKits/Dolby_Vision_Online_Delivery_Kit/v1/Documentation/Specs/Visio_Profiles/help_files/topics/c_dovi_profiles.html">Dolby Vision bitstream profiles</a> · <a href="https://professional.dolby.com/siteassets/pdfs/dolby_vision_uhd_bluray_authoring_workflow.pdf">UHD Blu-ray authoring</a></li>
+        <li id="ref-edr"><a href="https://developer.apple.com/documentation/metal/determining-support-for-edr-values">Apple · EDR headroom</a></li>
+        <li id="ref-hdmi"><a href="https://www.hdmi.org/spec21sub/enhancedaudioreturnchannel">HDMI Licensing Administrator · eARC</a></li>
+        <li id="ref-apple-airpods"><a href="https://support.apple.com/en-gb/guide/airpods/dev00eb7e0a3/web">Apple · AirPods Spatial Audio settings</a></li>
+        <li id="ref-vt"><a href="https://developer.apple.com/documentation/videotoolbox/decompression-properties">Apple · VideoToolbox decode properties</a></li>
+        <li id="ref-p010"><a href="https://learn.microsoft.com/en-us/windows/win32/medfound/10-bit-and-16-bit-yuv-video-formats">Microsoft · P010 integer and plane layout</a></li>
+      </ol>
+    </details>
+  </div></section>
+</main>
+<footer class="bottom"><div class="wrap">CineAdapt Field Guide · Runs offline · Source links open only when followed</div></footer>
+<script>
+(() => {
+  'use strict';
+  const get = (id) => document.getElementById(id);
+  const read = (id) => Number(get(id).value);
+  const listen = (ids, event, handler) => ids.forEach((id) => get(id).addEventListener(event, handler));
+  const format = new Intl.NumberFormat('en', { maximumFractionDigits: 3 });
+
+  // Use CSS pixels for drawing so labels stay readable on scaled displays.
+  function prepareCanvas(id) {
+    const canvas = get(id);
+    const w = Math.round(canvas.clientWidth);
+    const h = Math.round(canvas.clientHeight);
+    if (!w || !h) return null;
+    const scale = Math.min(devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
+      canvas.width = Math.round(w * scale);
+      canvas.height = Math.round(h * scale);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+
+  function drawHero() {
+    const render = prepareCanvas('hero-art');
+    if (!render) return;
+    const { ctx, w, h } = render;
+    const xy = (u, v, lift = 0) => [w * (0.48 + (u - .5) * (.80 - .23 * v) + (v - .5) * .27),
+      h * (.84 - v * .42 - lift + (u - .5) * .19)];
+    const line = (a, b) => { ctx.moveTo(...a); ctx.lineTo(...b); };
+    for (let layer = 0; layer < 3; layer += 1) {
+      const lift = layer * .175;
+      ctx.beginPath();
+      ctx.strokeStyle = layer === 2 ? '#86c0b485' : '#6f9a923d';
+      ctx.fillStyle = ['#1d302d60', '#29424027', '#58817515'][layer];
+      ctx.lineWidth = 1;
+      ctx.moveTo(...xy(0, 0, lift)); ctx.lineTo(...xy(1, 0, lift));
+      ctx.lineTo(...xy(1, 1, lift)); ctx.lineTo(...xy(0, 1, lift)); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      for (let p = .125; p < 1; p += .125) {
+        line(xy(p, 0, lift), xy(p, 1, lift));
+        line(xy(0, p, lift), xy(1, p, lift));
+      }
+      ctx.globalAlpha = .61; ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.beginPath();
+      for (let i = 0; i <= 160; i += 1) {
+        const t = i / 160;
+        const envelope = Math.sin(Math.PI * t) ** 2;
+        const wave = (Math.sin(t * 66 + layer) * .55 + Math.sin(t * 123) * .45) * envelope;
+        const pt = xy(t, .32 + layer * .12, lift + wave * (.09 + layer * .016));
+        if (i === 0) ctx.moveTo(...pt); else ctx.lineTo(...pt);
+      }
+      ctx.strokeStyle = ['#5eb4ac', '#7dd7ca', '#f0bd7b'][layer];
+      ctx.lineWidth = layer === 2 ? 2.2 : 1.35;
+      ctx.stroke();
+    }
+    const point = xy(.68, .54, .48);
+    const listener = xy(.68, .54, 0);
+    ctx.beginPath(); ctx.setLineDash([4, 5]); line(point, listener);
+    ctx.strokeStyle = '#f0bd7b9f'; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
+    [point, listener].forEach(([x, y], index) => {
+      ctx.beginPath(); ctx.arc(x, y, index ? 4 : 6, 0, 2 * Math.PI);
+      ctx.fillStyle = index ? '#9ee3d5' : '#ffe0aa'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, index ? 8 : 13, 0, 2 * Math.PI);
+      ctx.strokeStyle = index ? '#9ee3d579' : '#f0bd7b83'; ctx.stroke();
+    });
+  }
+
+  function updatePCM() {
+    const rate = read('pcm-rate'), depth = read('pcm-depth'), channels = read('pcm-ch');
+    const bits = rate * depth * channels;
+    get('pcm-result').textContent = format.format(bits / 1e6) + ' Mb/s';
+    get('pcm-detail').textContent = format.format(rate) + ' × ' + depth + ' × ' + channels
+      + '. About ' + (bits * 3600 / 8 / 1e9).toFixed(2) + ' GB per hour, excluding packaging.';
+  }
+  listen(['pcm-rate', 'pcm-depth', 'pcm-ch'], 'change', updatePCM);
+  updatePCM();
+
+  const nodes = {
+    L: ['Front left', 21, 17, 'ear', 'Front effects, score and the left half of the stereo image.'],
+    C: ['Center', 50, 16, 'ear', 'Often carries screen dialogue and centered effects. A stereo render can create a phantom center.'],
+    R: ['Front right', 79, 17, 'ear', 'Front effects, score and the right half of the stereo image.'],
+    LW: ['Left wide', 9, 35, 'ear', 'Bridges the front-left and side-left positions where the renderer supports a wide channel.'],
+    RW: ['Right wide', 91, 35, 'ear', 'Bridges the front-right and side-right positions where the renderer supports a wide channel.'],
+    SL: ['Left surround', 9, 62, 'ear', 'Surround ambience and effects. In a 5.1 room the surround is commonly placed somewhat behind the listener.'],
+    SR: ['Right surround', 91, 62, 'ear', 'Surround ambience and effects. In a 5.1 room the surround is commonly placed somewhat behind the listener.'],
+    RL: ['Left rear surround', 24, 88, 'ear', 'A distinct rear channel on 7.1 layouts, useful for placement and motion behind you.'],
+    RR: ['Right rear surround', 76, 88, 'ear', 'A distinct rear channel on 7.1 layouts, useful for placement and motion behind you.'],
+    TFL: ['Top front left', 33, 34, 'height', 'Height signal ahead of the listener on the left. It can contribute to airborne or reflected sounds.'],
+    TFR: ['Top front right', 67, 34, 'height', 'Height signal ahead of the listener on the right. It can contribute to airborne or reflected sounds.'],
+    TML: ['Top middle left', 33, 57, 'height', 'One of the positions often used for the two overhead channels in a .2 layout.'],
+    TMR: ['Top middle right', 67, 57, 'height', 'One of the positions often used for the two overhead channels in a .2 layout.'],
+    TRL: ['Top rear left', 33, 75, 'height', 'A height position behind the listener, adding definition to overhead movement.'],
+    TRR: ['Top rear right', 67, 75, 'height', 'A height position behind the listener, adding definition to overhead movement.'],
+    SUB: ['Subwoofer', 75, 7, 'bass', 'Reproduces LFE and, when configured, bass redirected from main channels. Position shown is illustrative.']
+  };
+  const bed5 = ['L','C','R','SL','SR','SUB'];
+  const bed7 = [...bed5,'RL','RR'];
+  const top2 = ['TML','TMR'];
+  const top4 = ['TFL','TFR','TRL','TRR'];
+  const layouts = {
+    '2.0': [['L','R'], 'Two ear-level channels. The renderer folds spatial cues into stereo.'],
+    '3.1': [['L','C','R','SUB'], 'Three front channels and one LFE channel. Surround contributions can fold into the front stage.'],
+    '5.1': [bed5, 'Five ear-level speakers and one LFE channel. Surrounds can sit slightly behind you.'],
+    '7.1': [bed7, 'Seven ear-level speakers and one LFE channel. Side and rear surrounds are separate.'],
+    '5.1.2': [[...bed5,...top2], 'Five ear-level speakers, one LFE channel and two overhead channels.'],
+    '7.1.4': [[...bed7,...top4], 'Seven ear-level speakers, one LFE channel and four overhead channels.'],
+    '9.1.6': [[...bed7,'LW','RW',...top4,...top2], 'Nine ear-level speakers including wides, one LFE channel and six overhead channels.']
+  };
+  const sceneNotes = {
+    object: 'Move the helicopter and watch which speakers contribute. The object follows a timed position.',
+    lfe: 'This example isolates the dedicated low-frequency effects channel. The rest of the explosion could also be mixed into other channels.'
+  };
+  const bedStems = {
+    score: { name: 'Left-side score', channel: 'L', choices: [['L']] },
+    dialogue: { name: 'Screen dialogue', channel: 'C', choices: [['C'],['L','R']] },
+    crowd: { name: 'Crowd to the right', channel: 'Rs', choices: [['SR'],['R']] },
+    rain: { name: 'Rain above the left seats', channel: 'Lts', choices: [['TML'],['TFL','TRL'],['L','SL'],['L']] }
+  };
+  let bedFocus = 'dialogue';
+  let scene = 'object';
+  let activeNodes = [];
+  let selectedNode = null;
+  let flyFrame = 0;
+  const buttons = new Map();
+  const levels = new Map();
+  const map = get('room');
+  const speakerMix = get('speaker-mix');
+
+  function selectSpeaker(key) {
+    selectedNode = key;
+    const [name, , , , explanation] = nodes[key];
+    buttons.forEach((button, id) => button.setAttribute('aria-pressed', String(id === key)));
+    const title = document.createElement('strong');
+    const detail = document.createElement('p');
+    title.textContent = key + ' · ' + name;
+    detail.className = 'small';
+    detail.textContent = explanation;
+    get('speaker-info').replaceChildren(title, detail);
+  }
+
+  function updatePosition() {
+    const x = read('pos-x'), y = read('pos-y'), z = read('pos-z');
+    const rx = 50 + x * .39, ry = 18 + y * .70;
+    const object = get('room-object');
+    object.hidden = scene !== 'object';
+    object.style.left = rx + '%';
+    object.style.top = ry + '%';
+    get('height-object').style.top = (86 - z * .72) + '%';
+    get('height-graph').hidden = scene !== 'object';
+    get('pos-x-value').value = x ? (x < 0 ? 'L ' : 'R ') + Math.abs(x) : 'Center';
+    get('pos-y-value').value = y + '%';
+    get('pos-z-value').value = z + '%';
+
+    const bed = bedStems[bedFocus];
+    const bedDestinations = bed.choices.find((group) => group.every((key) => activeNodes.includes(key))) || [];
+    get('bed-feedback').textContent = bed.name + ' → bed ' + bed.channel + ' → current room example '
+      + bedDestinations.map((key) => key + ' (' + nodes[key][0] + ')').join(' + ') + '.';
+    // A normalized distance model for teaching. The sub is a separate bus.
+    const weights = activeNodes.map((key) => {
+      const [, sx, sy, role] = nodes[key];
+      if (scene === 'bed') return bedDestinations.includes(key) ? 1 : 0;
+      if (scene === 'lfe') return key === 'SUB' ? 1 : 0;
+      if (role === 'bass') return 0;
+      const depth = role === 'height' ? 93 : 0;
+      const distance = ((rx - sx) / 100) ** 2 + ((ry - sy) / 100) ** 2 + ((z - depth) / 117) ** 2;
+      return Math.exp(-distance * 9);
+    });
+    const norm = Math.hypot(...weights) || 1;
+    activeNodes.forEach((key, index) => {
+      const value = Math.round(weights[index] / norm * 100);
+      const { row, bar, text } = levels.get(key);
+      row.hidden = value === 0;
+      bar.style.width = value + '%';
+      text.textContent = value + '%';
+      buttons.get(key).dataset.lit = String(value >= 25);
+    });
+    get('scene-note').textContent = scene === 'lfe' && !activeNodes.includes('SUB')
+      ? 'This stereo illustration has no dedicated LFE output. Real downmix policies differ.'
+      : scene === 'bed' ? bed.name + ' is assigned to ' + bed.channel + '. The active layout maps this fixed role to ' + bedDestinations.join(' + ') + '.' : sceneNotes[scene];
+  }
+
+  function updateLayout() {
+    const [keys, explanation] = layouts[get('layout').value];
+    activeNodes = keys;
+    get('layout-info').textContent = explanation;
+    buttons.forEach((button) => button.remove());
+    buttons.clear();
+    levels.clear();
+    speakerMix.replaceChildren();
+    for (const key of keys) {
+      const [name, x, y, role] = nodes[key];
+      const b = document.createElement('button');
+      b.className = 'speaker-node'; b.type = 'button'; b.textContent = key; b.dataset.kind = role;
+      b.style.left = x + '%'; b.style.top = y + '%';
+      b.setAttribute('aria-label', key + ' · ' + name);
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', () => selectSpeaker(key));
+      map.appendChild(b);
+      buttons.set(key, b);
+
+      const row = document.createElement('div');
+      row.className = 'mix-row'; row.dataset.kind = role;
+      const label = document.createElement('b'); label.textContent = key;
+      const meter = document.createElement('span'); meter.className = 'meter'; meter.setAttribute('aria-hidden', 'true');
+      const bar = document.createElement('span'); meter.append(bar);
+      const text = document.createElement('span'); row.append(label, meter, text);
+      speakerMix.append(row);
+      levels.set(key, { row, bar, text });
+    }
+    selectSpeaker(keys.includes(selectedNode) ? selectedNode : keys.includes('C') ? 'C' : 'L');
+    updatePosition();
+  }
+
+  function stopFly() {
+    if (flyFrame) cancelAnimationFrame(flyFrame);
+    flyFrame = 0;
+    get('fly').textContent = 'Animate flyover';
+  }
+  function changeScene(value) {
+    stopFly();
+    scene = value;
+    document.querySelectorAll('[data-scene]').forEach((button) =>
+      button.setAttribute('aria-pressed', String(button.dataset.scene === scene)));
+    get('position-controls').hidden = scene !== 'object';
+    get('fly').hidden = scene !== 'object';
+    updatePosition();
+  }
+  document.querySelectorAll('[data-scene]').forEach((button) => {
+    button.addEventListener('click', () => changeScene(button.dataset.scene));
+  });
+  document.querySelectorAll('[data-bed]').forEach((button) => {
+    button.addEventListener('click', () => {
+      bedFocus = button.dataset.bed;
+      document.querySelectorAll('[data-bed]').forEach((candidate) => {
+        const active = candidate === button;
+        candidate.setAttribute('aria-pressed', String(active));
+        candidate.closest('.bed-route').classList.toggle('is-active', active);
+      });
+      changeScene('bed');
+    });
+  });
+  get('layout').addEventListener('change', updateLayout);
+  listen(['pos-x','pos-y','pos-z'], 'input', () => { stopFly(); updatePosition(); });
+  get('fly').addEventListener('click', () => {
+    if (flyFrame) { stopFly(); return; }
+    get('fly').textContent = 'Stop flyover';
+    const start = performance.now();
+    function move(now) {
+      const t = Math.min(1, (now - start) / 3600);
+      get('pos-x').value = -73 + t * 146;
+      get('pos-y').value = 12 + t * 74;
+      get('pos-z').value = 21 + Math.sin(Math.PI * t) * 77;
+      updatePosition();
+      if (t < 1) flyFrame = requestAnimationFrame(move);
+      else stopFly();
+    }
+    flyFrame = requestAnimationFrame(move);
+  });
+  updateLayout();
+
+  let audioContext;
+  get('stereo-demo').addEventListener('click', async () => {
+    const status = get('audio-status');
+    const button = get('stereo-demo');
+    button.disabled = true;
+    try {
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) throw new Error('AudioContext unavailable');
+      audioContext ||= new Context();
+      await audioContext.resume();
+      const audio = audioContext;
+      const now = audio.currentTime;
+      const tone = audio.createOscillator();
+      const tremolo = audio.createOscillator();
+      const depth = audio.createGain();
+      const volume = audio.createGain();
+      const pan = audio.createStereoPanner();
+      tone.type = 'triangle';
+      tone.frequency.setValueAtTime(173, now);
+      tone.frequency.linearRampToValueAtTime(146, now + 1.8);
+      tremolo.frequency.value = 23;
+      depth.gain.value = .013;
+      volume.gain.setValueAtTime(0, now);
+      volume.gain.linearRampToValueAtTime(.034, now + .25);
+      volume.gain.setValueAtTime(.034, now + 1.48);
+      volume.gain.linearRampToValueAtTime(0, now + 1.9);
+      pan.pan.setValueAtTime(-.92, now);
+      pan.pan.linearRampToValueAtTime(.92, now + 1.9);
+      tone.connect(volume); tremolo.connect(depth); depth.connect(volume.gain);
+      volume.connect(pan); pan.connect(audio.destination);
+      tone.start(now); tremolo.start(now);
+      tone.stop(now + 1.91); tremolo.stop(now + 1.91);
+      status.textContent = 'Playing a generated left-to-right stereo cue.';
+      tone.onended = () => {
+        tone.disconnect(); tremolo.disconnect(); depth.disconnect(); volume.disconnect(); pan.disconnect();
+        button.disabled = false;
+        status.textContent = 'The stereo cue illustrates horizontal panning. The room shows height separately.';
+      };
+    } catch {
+      button.disabled = false;
+      status.textContent = 'Stereo audio is unavailable in this browser. The room controls still work.';
+    }
+  });
+
+  function plot(id, xTicks, yTicks, series, options) {
+    const render = prepareCanvas(id);
+    if (!render) return;
+    const { ctx, w, h } = render;
+    const margin = { left: 48, top: 17, right: 18, bottom: 37 };
+    const width = w - margin.left - margin.right, height = h - margin.top - margin.bottom;
+    const px = (v) => margin.left + options.x(v) * width;
+    const py = (v) => margin.top + (1 - options.y(v)) * height;
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillStyle = '#c8d0d2';
+    ctx.strokeStyle = '#39484b';
+    ctx.lineWidth = 1;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (const [value, label] of yTicks) {
+      const y = py(value);
+      ctx.beginPath(); ctx.moveTo(margin.left, y); ctx.lineTo(w - margin.right, y); ctx.stroke();
+      ctx.fillText(label, margin.left - 7, y);
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (const [value, label] of xTicks) {
+      const x = px(value);
+      ctx.beginPath(); ctx.moveTo(x, margin.top); ctx.lineTo(x, h - margin.bottom); ctx.stroke();
+      ctx.fillText(label, x, h - margin.bottom + 7);
+    }
+    ctx.fillText(options.xLabel, margin.left + width / 2, h - 13);
+    for (const item of series) {
+      ctx.beginPath(); ctx.lineWidth = 2; ctx.strokeStyle = item.color;
+      ctx.setLineDash(item.dash || []);
+      for (let i = 0; i <= 320; i += 1) {
+        const t = i / 320;
+        const value = options.from(t);
+        if (i === 0) ctx.moveTo(px(value), py(item.fn(value)));
+        else ctx.lineTo(px(value), py(item.fn(value)));
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    return { ctx, px, py };
+  }
+
+  const mint = '#82d9cf', gold = '#f0bd7b';
+  function drawCrossover() {
+    const cross = read('crossover');
+    get('crossover-value').value = cross + ' Hz';
+    const from = (t) => 20 * 1000 ** t;
+    plot('crossover-chart', [[20,'20'],[100,'100'],[1000,'1k'],[10000,'10k'],[20000,'20k']],
+      [[0,'0'],[.5,'.5'],[1,'1']],
+      [
+        { color: gold, fn: (f) => 1 / Math.sqrt(1 + (f / cross) ** 4) },
+        { color: mint, fn: (f) => 1 / Math.sqrt(1 + (cross / f) ** 4) }
+      ],
+      { x: (v) => Math.log(v / 20) / Math.log(1000), y: (v) => v, from, xLabel: 'Frequency (Hz, log scale)' });
+    get('crossover-chart').setAttribute('aria-label',
+      'Illustrative second-order filters at ' + cross + ' Hz. Low frequencies feed the sub and high frequencies feed the main speaker.');
+  }
+  function drawTone() {
+    const peak = read('peak');
+    const knee = peak * .55;
+    get('peak-value').value = peak + ' nits';
+    plot('tone-chart', [[0,'0'],[1000,'1k'],[2000,'2k'],[3000,'3k'],[4000,'4k']],
+      [[0,'0'],[peak / 2,String(peak / 2)],[peak,String(peak)]],
+      [
+        { color: gold, fn: (v) => Math.min(v, peak) },
+        { color: mint, fn: (v) => v < knee ? v : knee + (peak - knee) * (1 - Math.exp(-(v - knee) / (peak - knee))) }
+      ],
+      { x: (v) => v / 4000, y: (v) => v / peak, from: (t) => t * 4000, xLabel: 'Input luminance (nits)' });
+    get('tone-chart').setAttribute('aria-label',
+      'Illustrative tone mapping for a ' + peak + ' nit display. Hard clipping reaches the peak quickly, while smooth roll-off compresses highlights.');
+  }
+  get('crossover').addEventListener('input', drawCrossover);
+  get('peak').addEventListener('input', drawTone);
+
+  const clamp01 = (value) => Math.max(0, Math.min(1, value));
+  const toNits = (normalized, transfer) => {
+    if (transfer === 'sdr') return 100 * normalized ** 2.4;
+    if (transfer === 'hlg') {
+      const a = 0.17883277;
+      const b = 1 - 4 * a;
+      const c = .5 - a * Math.log(4 * a);
+      const sceneLight = normalized <= .5 ? normalized ** 2 / 3 : (Math.exp((normalized - c) / a) + b) / 12;
+      return 1000 * sceneLight ** 1.2;
+    }
+    const m1 = 2610 / 16384, m2 = 2523 / 32;
+    const c1 = 3424 / 4096, c2 = 2413 / 128, c3 = 2392 / 128;
+    const raised = normalized ** (1 / m2);
+    return 10_000 * (Math.max(raised - c1, 0) / (c2 - c3 * raised)) ** (1 / m1);
+  };
+  function codeRange(bits, range) {
+    const factor = 2 ** (bits - 8);
+    return range === 'limited' ? [16 * factor, 235 * factor] : [0, 2 ** bits - 1];
+  }
+  function labelNits(value) {
+    return (value < 1 ? value.toFixed(3) : value.toFixed(1)) + ' nits';
+  }
+  function updatePixel() {
+    const depth = read('pixel-depth');
+    const slider = get('pixel-code');
+    const transfer = get('pixel-transfer').value;
+    const peak = read('pixel-peak');
+    slider.max = 2 ** depth - 1;
+    const code = Number(slider.value);
+    const sourceRange = get('pixel-range').value;
+    const readRange = get('pixel-read').value === 'tagged' ? sourceRange : get('pixel-read').value;
+    const shadowZoom = get('shadow-zoom').checked;
+    const input = (range) => {
+      const [black, white] = codeRange(depth, range);
+      return { black, white, n: clamp01((code - black) / (white - black)) };
+    };
+    const a = input(sourceRange), b = input(readRange);
+    function show(sample, field) {
+      const decoded = toNits(sample.n, transfer);
+      const knee = .55 * peak;
+      const display = (transfer === 'sdr' || decoded <= knee) ? Math.min(decoded, peak)
+        : knee + (peak - knee) * (1 - Math.exp(-(decoded - knee) / (peak - knee)));
+      const relative = clamp01(display / peak * (shadowZoom ? 80 : 1));
+      const proxy = relative <= .0031308 ? 12.92 * relative : 1.055 * relative ** (1 / 2.4) - .055;
+      const gray = Math.round(255 * proxy);
+      get('pixel-' + field).style.backgroundColor = 'rgb(' + [gray, gray, gray].join(', ') + ')';
+      get('pixel-' + field + '-text').value = labelNits(decoded) + ' input → ' + labelNits(display) + ' mapped';
+      return decoded;
+    }
+    const correct = show(a, 'correct');
+    const selected = show(b, 'wrong');
+    get('pixel-code-label').value = code;
+    get('pixel-peak-label').value = peak + ' nits';
+    get('pixel-steps').textContent = 'Selected reading · clamp((' + code + ' − ' + b.black + ') ÷ '
+      + (b.white - b.black) + ') = ' + b.n.toFixed(5) + ' → ' + labelNits(selected) + '.';
+    const note = sourceRange !== readRange
+      ? (selected === 0 && correct > 0 ? 'The range mismatch erased this shadow value. The source still contains it. ' :
+        'Reading the wrong range changed the decoded light level. ')
+      : 'Same normalized code · SDR ' + labelNits(toNits(a.n, 'sdr')) + ' · PQ ' + labelNits(toNits(a.n, 'pq'))
+        + ' · HLG reference ' + labelNits(toNits(a.n, 'hlg')) + '. ';
+    get('pixel-note').textContent = note + (shadowZoom ? 'Shadow magnification affects the preview only.' : 'The preview is scaled to the selected display peak.');
+    get('pixel-note').classList.toggle('warning', sourceRange !== readRange);
+  }
+  function pixelPreset({ transfer, range, readAs, code, peak, zoom }) {
+    get('pixel-depth').value = '10';
+    get('pixel-code').max = '1023';
+    get('pixel-transfer').value = transfer;
+    get('pixel-range').value = range;
+    get('pixel-read').value = readAs;
+    get('pixel-code').value = code;
+    get('pixel-peak').value = peak;
+    get('shadow-zoom').checked = zoom;
+    updatePixel();
+  }
+  listen(['pixel-transfer','pixel-depth','pixel-range','pixel-read','shadow-zoom'], 'change', updatePixel);
+  listen(['pixel-code','pixel-peak'], 'input', updatePixel);
+  get('crush-demo').addEventListener('click', () => {
+    pixelPreset({ transfer: 'sdr', range: 'full', readAs: 'limited', code: 48, peak: 100, zoom: true });
+  });
+  get('mid-demo').addEventListener('click', () => {
+    pixelPreset({ transfer: 'pq', range: 'limited', readAs: 'tagged', code: 502, peak: 500, zoom: false });
+  });
+  updatePixel();
+
+  function updateMatrix() {
+    const y = read('matrix-y') / 100, cb = read('matrix-cb') / 100, cr = read('matrix-cr') / 100;
+    const [kr, kb] = get('matrix').value === '709' ? [.2126,.0722] : [.2627,.0593];
+    const r = y + 2 * (1 - kr) * cr;
+    const b = y + 2 * (1 - kb) * cb;
+    const g = (y - kr * r - kb * b) / (1 - kr - kb);
+    const values = [r,g,b];
+    ['y','cb','cr'].forEach((key, index) => {
+      get('matrix-' + key + '-label').value = [y,cb,cr][index].toFixed(2);
+    });
+    get('matrix-result').value = '[R′, G′, B′] = [' + values.map((v) => v.toFixed(3)).join(', ') + ']';
+    get('matrix-color').style.backgroundColor = 'rgb(' + values.map((v) => Math.round(clamp01(v) * 255)).join(', ') + ')';
+  }
+  get('matrix').addEventListener('change', updateMatrix);
+  listen(['matrix-y','matrix-cb','matrix-cr'], 'input', updateMatrix);
+  updateMatrix();
+
+  function updateResidual() {
+    const step = read('q-step');
+    const previous = [22,22,180,180,22,22];
+    const prediction = [22,...previous.slice(0, -1)];
+    const current = [22,22,25,180,177,22];
+    const difference = current.map((value, i) => value - prediction[i]);
+    const quantized = difference.map((value) => Math.sign(value) * Math.round(Math.abs(value) / step));
+    const decoded = prediction.map((value, i) => value + quantized[i] * step);
+    const rows = [
+      ['Previous', previous], ['Prediction →', prediction], ['Actual source', current],
+      ['Source − pred.', difference], ['Stored residual', quantized], ['Decoded', decoded]
+    ];
+    const grid = get('pixel-residual');
+    grid.replaceChildren();
+    for (const [label, values] of rows) {
+      const row = document.createElement('div'); row.className = 'residual-row';
+      const name = document.createElement('b'); name.textContent = label; row.append(name);
+      for (const value of values) {
+        const cell = document.createElement('span');
+        cell.textContent = value;
+        if (['Previous','Prediction →','Actual source','Decoded'].includes(label)) {
+          cell.style.backgroundColor = 'rgb(' + [value,value,value].join(', ') + ')';
+          cell.style.color = value > 142 ? '#111619' : '#f5f0e5';
+        } else if (value !== 0) cell.style.color = gold;
+        row.append(cell);
+      }
+      grid.append(row);
+    }
+    const maxError = Math.max(...current.map((value, i) => Math.abs(value - decoded[i])));
+    get('q-step-label').value = step;
+    get('residual-detail').textContent = maxError
+      ? 'The worst reconstructed sample differs by ' + maxError + ' luma codes.'
+      : 'All six reconstructed samples match the source.';
+  }
+  get('q-step').addEventListener('input', updateResidual);
+  updateResidual();
+
+  function drawSamples() {
+    const sampleRate = read('sample-clock'), bits = read('sample-bits'), frequency = read('sample-f');
+    const alias = frequency - Math.round(frequency / sampleRate) * sampleRate;
+    const aliased = frequency > sampleRate / 2;
+    const tone = (f, seconds) => .83 * Math.sin(2 * Math.PI * f * seconds + .27);
+    const span = .0024;
+    const lines = [{ color: mint, fn: (t) => tone(frequency, t) }];
+    if (aliased) lines.push({ color: '#f0bd7b', dash: [4,4], fn: (t) => tone(alias, t) });
+    const chart = plot('sample-chart', [[0,'0'],[.0008,'.8'],[.0016,'1.6'],[span,'2.4']],
+      [[-1,'−1'],[0,'0'],[1,'+1']], lines,
+      { x: (t) => t / span, y: (v) => (v + 1) / 2, from: (t) => t * span, xLabel: 'Time (ms)' });
+    if (chart) {
+      const scale = 2 ** (bits - 1) - 1;
+      for (let i = 0; i <= sampleRate * span; i += 1) {
+        const t = i / sampleRate;
+        const value = Math.round(tone(frequency, t) * scale) / scale;
+        const x = chart.px(t), y = chart.py(value);
+        chart.ctx.beginPath();
+        chart.ctx.strokeStyle = '#826b51';
+        chart.ctx.moveTo(x, chart.py(0)); chart.ctx.lineTo(x, y); chart.ctx.stroke();
+        chart.ctx.beginPath();
+        chart.ctx.fillStyle = gold;
+        chart.ctx.arc(x, y, sampleRate === 48000 ? 1.7 : 3, 0, 2 * Math.PI);
+        chart.ctx.fill();
+      }
+    }
+    get('sample-f-label').value = (frequency / 1000).toFixed(2) + ' kHz';
+    const nyquist = 'Nyquist limit ' + sampleRate / 2000 + ' kHz.';
+    get('sample-detail').textContent = aliased ? nyquist + ' Without filtering, these samples also fit a '
+        + Math.abs(alias) / 1000 + ' kHz tone. That is the alias.'
+      : nyquist + ' The input is within the sampling band. The dots round to the selected sample depth.';
+    get('sample-chart').setAttribute('aria-label', 'Waveform with ' + bits + '-bit samples at ' + sampleRate + ' Hz. ' + get('sample-detail').textContent);
+  }
+  listen(['sample-clock','sample-bits'], 'change', drawSamples);
+  get('sample-f').addEventListener('input', drawSamples);
+  get('alias-demo').addEventListener('click', () => {
+    get('sample-clock').value = '8000';
+    get('sample-f').value = '6000';
+    drawSamples();
+  });
+
+  const repaint = () => { drawHero(); drawCrossover(); drawTone(); drawSamples(); };
+  if (window.ResizeObserver) {
+    const resize = new ResizeObserver(repaint);
+    ['hero-art','crossover-chart','tone-chart','sample-chart'].forEach((id) => resize.observe(get(id)));
+  } else window.addEventListener('resize', repaint);
+  repaint();
+
+  function updateMovieSize() {
+    const rate = read('video-rate'), length = read('video-length');
+    get('video-rate-label').value = rate + ' Mb/s';
+    get('video-length-label').value = format.format(length) + ' h';
+    get('video-size').value = (rate * length * 3600 / 8000).toFixed(1) + ' GB';
+  }
+  listen(['video-rate','video-length'], 'input', updateMovieSize);
+  updateMovieSize();
+
+  const tracks = {
+    truehd: { name: 'Dolby TrueHD Atmos', immersive: true, mix: 'compatible 7.1' },
+    joc: { name: 'Dolby Digital Plus Atmos (JOC)', immersive: true, mix: 'compatible multichannel' },
+    ac3: { name: 'Dolby Digital 5.1', immersive: false, mix: '5.1' },
+    flac: { name: 'FLAC 7.1', immersive: false, mix: '7.1' },
+    dtsx: { name: 'DTS:X', immersive: true, mix: 'compatible multichannel' }
+  };
+  function updateRoute() {
+    const source = get('route-source').value, target = get('route-target').value;
+    const track = tracks[source];
+    let handoff, render, output, detail;
+    if (target === 'avr' && source !== 'flac') {
+      handoff = 'Send the original bitstream if the source and HDMI path support it.';
+      render = track.immersive ? 'Receiver decodes the immersive presentation and maps it to the configured room.'
+        : 'Receiver decodes 5.1 and maps the channels, bass and levels.';
+      output = 'AVR amplifiers feed speaker positions. Sub output carries assigned bass.';
+      detail = 'An AVR badge confirms what the receiver identifies. The player and transport also need to support passing this particular bitstream.';
+    } else if (target === 'pcm' || target === 'avr') {
+      handoff = 'Decode to ' + track.mix + ' channel PCM.';
+      render = 'Route the labeled channels to the available layout. Apply bass management where configured.';
+      output = 'A multichannel PCM endpoint receives the labeled samples.';
+      detail = track.immersive
+        ? 'A separately supported object renderer could mix object contributions into this layout first. Ordinary compatibility PCM carries no independent object positions.'
+        : 'FLAC decodes losslessly to PCM. For a lossy source, PCM contains the decoder’s reconstructed samples.';
+    } else if (source === 'joc') {
+      handoff = 'Submit original E-AC-3 with JOC signaling to an accepting system.';
+      render = target === 'airpods' ? 'Compatible native decoding and rendering can create spatial headphone audio.'
+        : 'A compatible native renderer maps the immersive scene to the built-in speakers.';
+      output = target === 'airpods' ? 'AirPods play the headphone render.' : 'Speaker drivers play the device-adapted mix.';
+      detail = 'The submitted format and actual output are separate checks. If the system takes only the compatibility presentation, playback can use channel PCM.';
+    } else if (track.immersive) {
+      handoff = 'Decode the bed and separate objects when supported.';
+      render = target === 'airpods' ? 'Map the scene to binaural audio.'
+        : 'Use a device-specific object render for the built-in speakers.';
+      output = target === 'airpods' ? 'AirPods play the headphone render.' : 'The device outputs its speaker mix.';
+      detail = source === 'truehd' && target === 'airpods'
+        ? 'CineAdapt’s supported TrueHD object path can supply a Fixed render. Live head tracking of those separate objects needs an object-capable app and system path.'
+        : 'When the object decoder or renderer is unavailable, playback may use the compatible channel presentation.';
+    } else {
+      handoff = 'Decode ' + track.mix + ' channel PCM.';
+      render = target === 'airpods' ? 'The system may spatialize the surround channels for headphones.'
+        : 'The system maps the surround mix to the built-in speaker output.';
+      output = target === 'airpods' ? 'Headphones reproduce a two-ear signal.' : 'Built-in speakers reproduce the mapped mix.';
+      detail = 'The channel count describes the signal entering the output renderer. It can differ from the number of physical outputs and available spatial effects.';
+    }
+    [track.name, handoff, render, output].forEach((value, i) => {
+      get('route-' + 'abcd'[i]).textContent = value;
+    });
+    const bold = document.createElement('b');
+    bold.textContent = 'Quality boundary. ';
+    get('route-detail').replaceChildren(bold, document.createTextNode(detail));
+  }
+  listen(['route-source','route-target'], 'change', updateRoute);
+  updateRoute();
+
+  // Expand the bibliography before following a citation, including deep links.
+  function exposeCitation(hash) {
+    if (!hash.startsWith('#ref-')) return;
+    const ref = get(hash.slice(1));
+    if (ref?.closest('details')) ref.closest('details').open = true;
+  }
+  document.querySelectorAll('a[href^="#ref-"]').forEach((a) => a.addEventListener('click', () => exposeCitation(a.hash)));
+  exposeCitation(location.hash);
+})();
+</script>
+</body>
+</html>

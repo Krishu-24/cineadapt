@@ -1,0 +1,13 @@
+#include "Target.xcconfig"
+#include? "../CineAdaptBuild/iPadOS/Reader/iphoneos/Objects.xcconfig"
+#include? "../CineAdaptBuild/iPadOS/Reader/iphonesimulator/Objects.xcconfig"
+APPLICATION_EXTENSION_API_ONLY = YES
+INFOPLIST_FILE = ReaderExtension/Info.plist
+INFOPLIST_KEY_UILaunchScreen_Generation = NO
+LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
+OTHER_LDFLAGS = $(inherited) "$(SRCROOT)/../CineAdaptBuild/iPadOS/Reader/$(PLATFORM_NAME)/libCineAdaptReader.a" $(CINEADAPT_OBJECT_LINK_FLAGS)
+PRODUCT_BUNDLE_IDENTIFIER = local.cineapt.ipad.reader
+PRODUCT_NAME = MatroskaReader
+SKIP_INSTALL = YES
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(CINEADAPT_OBJECT_CONDITIONS)
+SWIFT_OBJC_BRIDGING_HEADER = ReaderExtension/ReaderBridge.h
