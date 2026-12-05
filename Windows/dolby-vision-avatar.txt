@@ -1,0 +1,35 @@
+Display: \\.\DISPLAY1 · 1920 × 1200 · 8 bits per color
+DXGI does not report an active HDR PQ output
+HDR available to the plan: False
+
+== Picture mode Automatic ==
+track.codec-profile = "Main 10"
+track.demux-w = 3840
+track.demux-h = 2076
+track.demux-fps = 23.976024
+track.demux-par = 1
+track.dolby-vision-profile = 8
+track.dolby-vision-level = 6
+video-params = {"pixelformat":"d3d11","hw-pixelformat":"p010","average-bpp":24,"w":3840,"h":2076,"dw":3840,"dh":2076,"crop-x":0,"crop-y":0,"crop-w":3840,"crop-h":2076,"aspect":1.849711,"aspect-name":"Academy Flat","par":1,"sar":1.849711,"sar-name":"Academy Flat","colormatrix":"dolbyvision","colorlevels":"limited","primaries":"bt.2020","gamma":"pq","sig-peak":4.92908,"light":"display","chroma-location":"uhd","stereo-in":"mono","rotate":0,"alpha":"none","min-luma":0.000104,"max-luma":1000.603271,"max-cll":230,"max-fall":197,"max-pq-y":0.576068,"avg-pq-y":0.337485}
+video-out-params = {"pixelformat":"d3d11","hw-pixelformat":"p010","average-bpp":24,"w":3840,"h":2076,"dw":3840,"dh":2076,"crop-x":0,"crop-y":0,"crop-w":3840,"crop-h":2076,"aspect":1.849711,"aspect-name":"Academy Flat","par":1,"sar":1.849711,"sar-name":"Academy Flat","colormatrix":"dolbyvision","colorlevels":"limited","primaries":"bt.2020","gamma":"pq","sig-peak":4.92908,"light":"display","chroma-location":"uhd","stereo-in":"mono","rotate":0,"alpha":"none","min-luma":0.000104,"max-luma":1000.603271,"max-cll":230,"max-fall":197,"scene-max-r":212.370773,"scene-max-g":212.370773,"scene-max-b":212.370773,"scene-avg":17.632608,"max-pq-y":0.580071,"avg-pq-y":0.202645}
+hwdec-current = "d3d11va"
+current-vo = "gpu-next"
+video-dec-params = {"pixelformat":"d3d11","hw-pixelformat":"p010","average-bpp":24,"w":3840,"h":2076,"dw":3840,"dh":2076,"crop-x":0,"crop-y":0,"crop-w":3840,"crop-h":2076,"aspect":1.849711,"aspect-name":"Academy Flat","par":0,"sar":1.849711,"sar-name":"Academy Flat","colormatrix":"dolbyvision","colorlevels":"limited","primaries":"bt.2020","gamma":"pq","sig-peak":4.92908,"light":"auto","chroma-location":"uhd","stereo-in":"mono","rotate":0,"alpha":"none","min-luma":0.000104,"max-luma":1000.603271,"max-cll":230,"max-fall":197,"max-pq-y":0.576068,"avg-pq-y":0.337485}
+vo-passes = map frame (hwdec) | ortho (vert) upscaling (lanczos) | ortho (horiz) upscaling (lanczos), color decoding, reshaping | ortho (vert) downscaling (hermite) | ortho (horiz) downscaling (hermite), peak detection | spline tone map (212 -> 86), gamut map (perceptual), color encoding, dithering (8 bits)
+frame-drop-count = 0
+
+== Picture mode Hdr10Base ==
+track.codec-profile = "Main 10"
+track.demux-w = 3840
+track.demux-h = 2076
+track.demux-fps = 23.976024
+track.demux-par = 1
+track.dolby-vision-profile = 8
+track.dolby-vision-level = 6
+video-params = {"pixelformat":"d3d11","hw-pixelformat":"p010","average-bpp":24,"w":3840,"h":2076,"dw":3840,"dh":2076,"crop-x":0,"crop-y":0,"crop-w":3840,"crop-h":2076,"aspect":1.849711,"aspect-name":"Academy Flat","par":1,"sar":1.849711,"sar-name":"Academy Flat","colormatrix":"dolbyvision","colorlevels":"limited","primaries":"bt.2020","gamma":"pq","sig-peak":4.92908,"light":"display","chroma-location":"uhd","stereo-in":"mono","rotate":0,"alpha":"none","min-luma":0.000104,"max-luma":1000.603271,"max-cll":230,"max-fall":197,"max-pq-y":0.576068,"avg-pq-y":0.337485}
+video-out-params = {"pixelformat":"d3d11","hw-pixelformat":"p010","average-bpp":24,"w":3840,"h":2076,"dw":3840,"dh":2076,"crop-x":0,"crop-y":0,"crop-w":3840,"crop-h":2076,"aspect":1.849711,"aspect-name":"Academy Flat","par":1,"sar":1.849711,"sar-name":"Academy Flat","colormatrix":"bt.2020-ncl","colorlevels":"limited","primaries":"bt.2020","gamma":"pq","sig-peak":4.926108,"light":"display","chroma-location":"uhd","stereo-in":"mono","rotate":0,"alpha":"none","min-luma":0.0001,"max-luma":1000,"max-cll":230,"max-fall":197,"scene-max-r":201.811508,"scene-max-g":201.811508,"scene-max-b":201.811508,"scene-avg":16.173544,"max-pq-y":0.578177,"avg-pq-y":0.203522}
+hwdec-current = "d3d11va"
+current-vo = "gpu-next"
+video-dec-params = {"pixelformat":"d3d11","hw-pixelformat":"p010","average-bpp":24,"w":3840,"h":2076,"dw":3840,"dh":2076,"crop-x":0,"crop-y":0,"crop-w":3840,"crop-h":2076,"aspect":1.849711,"aspect-name":"Academy Flat","par":0,"sar":1.849711,"sar-name":"Academy Flat","colormatrix":"dolbyvision","colorlevels":"limited","primaries":"bt.2020","gamma":"pq","sig-peak":4.92908,"light":"auto","chroma-location":"uhd","stereo-in":"mono","rotate":0,"alpha":"none","min-luma":0.000104,"max-luma":1000.603271,"max-cll":230,"max-fall":197,"max-pq-y":0.576068,"avg-pq-y":0.337485}
+vo-passes = map frame (hwdec) | ortho (vert) upscaling (lanczos) | ortho (horiz) upscaling (lanczos), color decoding | ortho (vert) downscaling (hermite) | ortho (horiz) downscaling (hermite), peak detection | spline tone map (202 -> 85), gamut map (perceptual), color encoding, dithering (8 bits)
+frame-drop-count = 0

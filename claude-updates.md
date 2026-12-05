@@ -90,6 +90,20 @@ User report: no Dolby Vision choice like the Mac's for a Dolby Vision movie, and
 - The menu offered Automatic / HDR10 Base / SDR only, which is correct for this player: there is no Dolby Vision output path on Windows (section 9). Rather than leave the row silently missing where the Mac shows it, a **disabled** row, "Dolby Vision (not available on Windows)", now appears when the source declares Dolby Vision. It cannot be selected and does nothing; it exists so the reason is visible in the menu itself.
 - **Not verified visually:** the only Dolby Vision file is the user's 55 GB movie, which the review fixtures do not use; the build and 96/96 checks pass, but the row has not been seen on screen.
 
+## 9c. Sound and Dolby Vision tests on this laptop (user approved the settings change)
+
+**Sound.** Baseline recorded before any change (`hdmi-baseline.ps1`): only the Realtek speakers, 0 dynamic objects, no encoded transports; no HDMI route. Dolby Access (Store app, installed) shows that **Dolby Atmos for Headphones is not licensed** on this PC: its only options are a 7-day trial or a paid licence (about ₹1,299; ₹974.25 offered). **Nothing was changed, started or bought**: a trial/purchase is an account/licence action the approval for "settings changes" did not cover, so the after-recording was not taken. The Dolby Atmos for Home Theater route (free) needs an HDMI receiver endpoint, which is not connected. Result: the Windows Spatial Audio route to a real Atmos output remains untested.
+
+**Dolby Vision.** New read-only probe `CineAdapt.Checks.exe dolby-vision <file>` (writes `dolby-vision-check.txt`). Run on the Avatar file through the isolated backend, once in Automatic and once in HDR10 Base:
+- demuxer: HEVC Main 10, 3840×2076, `dolby-vision-profile = 8`, level 6; decoder d3d11va; gpu-next.
+- **Automatic:** the stream's colour matrix is read as `dolbyvision` and libplacebo's pass list contains **"color decoding, reshaping"**, i.e. the Dolby Vision metadata is applied in the renderer, followed by tone mapping (212 → 86 nits) to SDR because the panel is SDR.
+- **HDR10 Base:** colour matrix `bt.2020-ncl`, no reshaping pass.
+- So "Automatic" is a real software Dolby Vision (P8) path producing HDR10/SDR, verified from the renderer's pass list. What the display then shows is not verified, and this is **not Dolby Vision output**.
+- The panel itself: BOE NE153WUM-NY1, 154 nits max, no HDR static metadata, no CTA-861 block, driven by the AMD Radeon 780M; Windows colour mode is automatic colour management (SDR). It is not a Dolby Vision display. Dolby Access still shows a Dolby Vision tab (Bright/Dark/Vivid, left at Bright) because the component is installed; its presence is not evidence of a capable panel.
+- The in-app note now states the observed reshaping for Profile 8.
+
+**How Dolby Vision output could work (research, web sources are mostly forum posts; treat as leads, not facts).** (1) A 2021 Kodi developer said Windows exposes no Dolby Vision API to apps; (2) community Kodi builds are reported to play Dolby Vision on Windows with NVIDIA graphics, i.e. a driver-specific route; this laptop has an NVIDIA GPU and Kodi installed; (3) Dell's KB says the Dolby Vision display option disappears while Windows auto colour management is on; (4) microsoft-pipeline apps (Netflix, Movies & TV) are the supported route. The user's display chain (Legion HDMI → HT-A9 → Mi TV) was not connected, so whether that chain accepts Dolby Vision is unknown; the baseline tool will record the TV's EDID Dolby Vision block once connected.
+
 ## 10. What remains and why it was not done
 
 | Item | Blocker |

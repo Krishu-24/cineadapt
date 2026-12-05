@@ -67,7 +67,7 @@ namespace CineAdapt.Core {
         // mpv-based player no Dolby Vision signalling path, so the output is HDR10 or SDR.
         internal static string DolbyVisionNote(int profile, out bool loss) {
             loss = profile == 7;
-            string note = "Dolby Vision profile " + profile + " source. This Windows player cannot signal Dolby Vision to a display: it outputs HDR10 or SDR. Automatic lets the renderer use the Dolby Vision metadata (unverified on this display); HDR10 Base ignores it.";
+            string note = "Dolby Vision profile " + profile + " source. This Windows player cannot signal Dolby Vision to a display: it outputs HDR10 or SDR. " + (profile == 8 ? "Automatic applies the Dolby Vision metadata in the renderer (its reshaping pass was observed on a Profile 8 file; what the display shows is unverified)" : "Automatic lets the renderer use the Dolby Vision metadata (unverified for this profile)") + "; HDR10 Base ignores it.";
             return profile == 7 ? note + " The Profile 7 enhancement layer is not reconstructed." : note;
         }
         internal static string Codec(string codec) {
