@@ -297,7 +297,7 @@ namespace CineAdapt.Windows {
             diagnostic = Find<TextBlock>("Diagnostics");
             toggle = Find<Button>("Toggle");
             advanced = Find<Popup>("Advanced");
-            advanced.PlacementTarget = Find<Button>("AdvancedButton");
+            advanced.PlacementTarget = root;
             Find<Button>("Back").Content = SkipIcon("back");
             Find<Button>("Forward").Content = SkipIcon("forward");
             Find<Button>("Fullscreen").Content = Cinema.Icon("full", 16, Brushes.White);
@@ -399,6 +399,7 @@ namespace CineAdapt.Windows {
             Width = Math.Max(300, Math.Min(820, size.X - 36));
             Left = top.X + (size.X - Width) / 2;
             Top = top.Y + size.Y - ActualHeight - 13;
+            advanced.HorizontalOffset = Math.Max(0, root.ActualWidth - 346);
             Find<ScrollViewer>("AdvancedScroll").MaxHeight = Math.Max(100, Math.Min(650, size.Y - ActualHeight - 74));
         }
         async Task CommitSeek() {
@@ -463,6 +464,10 @@ namespace CineAdapt.Windows {
                     RefreshTracks(backend);
                     var source = SourcePresentation.From(backend);
                     Find<TextBlock>("PictureSummary").Text = source.VideoDelivery + " · " + source.VideoDetail;
+                    var note = Find<TextBlock>("PictureNote");
+                    note.Visibility = source.PictureNote == null ? Visibility.Collapsed : Visibility.Visible;
+                    note.Text = source.PictureNote ?? "";
+                    note.Foreground = (Brush)System.Windows.Application.Current.FindResource(source.PictureNoteIsLoss ? "Issue" : "Muted");
                     Find<TextBlock>("SoundSummary").Text = source.Sound + " → " + source.AudioDelivery;
                     var loss = Find<TextBlock>("Loss");
                     bool objectCodec = source.Sound.Contains("TrueHD") || source.Sound.Contains("DTS") || source.Sound.Contains("E-AC-3");

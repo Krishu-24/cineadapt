@@ -10,6 +10,8 @@ namespace CineAdapt.Core {
         internal IReadOnlyList<MediaTrack> Tracks = new MediaTrack[0]; internal string Picture = "Inspecting container…", Sound = "Audio tracks", PictureDetail, SoundDetail;
         internal string[] AudioTrackDescriptions = new string[0], HeaderFormats = new string[0];
         internal string SourceDetails = "", VideoDelivery, AudioDelivery, VideoDetail, AudioDetail;
+        // Set when the container declares Dolby Vision. PictureNote says what this player does with it.
+        internal string PictureNote; internal bool PictureNoteIsLoss;
         // Unreported readings read "Unavailable", never a guess.
         internal static string Text(string value) {
             return value ?? "Unavailable";
@@ -34,6 +36,12 @@ namespace CineAdapt.Core {
                 string pixel = Text(parameters == null ? null : parameters.PixelFormat);
                 string depth = pixel.IndexOf("10", StringComparison.Ordinal) >= 0 ? "10-bit" : pixel == "nv12" || pixel == "yuv420p" ? "8-bit" : "";
                 state.Picture += (depth.Length > 0 ? " · " + depth : "") + (gamma == "pq" ? " · PQ" : gamma == "hlg" ? " · HLG" : "");
+                if (video.DolbyVisionProfile > 0) {
+                    state.Picture += " · Dolby Vision P" + video.DolbyVisionProfile;
+                    bool loss;
+                    state.PictureNote = DolbyVisionNote(video.DolbyVisionProfile, out loss);
+                    state.PictureNoteIsLoss = loss;
+                }
                 state.PictureDetail = video.FramesPerSecond > 0 ? video.FramesPerSecond.ToString("0.###") + " fps nominal" : null;
             }
             MediaTrack selected = audio.FirstOrDefault(t => backend.AudioTrackId == t.Id);
@@ -54,6 +62,13 @@ namespace CineAdapt.Core {
                 state.AudioDelivery = "Compressed bitstream submitted";
             state.AudioDetail = "Receiver rendering unverified";
             return state;
+        }
+        // What this player does with a Dolby Vision source. It never claims Dolby Vision output: Windows gives an
+        // mpv-based player no Dolby Vision signalling path, so the output is HDR10 or SDR.
+        internal static string DolbyVisionNote(int profile, out bool loss) {
+            loss = profile == 7;
+            string note = "Dolby Vision profile " + profile + " source. This Windows player cannot signal Dolby Vision to a display: it outputs HDR10 or SDR. Automatic lets the renderer use the Dolby Vision metadata (unverified on this display); HDR10 Base ignores it.";
+            return profile == 7 ? note + " The Profile 7 enhancement layer is not reconstructed." : note;
         }
         internal static string Codec(string codec) {
             switch (codec) {

@@ -24,6 +24,7 @@ namespace CineAdapt.Windows {
         }
 
         internal static void Verify(Action<bool, string> assert) {
+            VerifyDolbyVisionReporting(assert);
             // Bed fold: centre splits at -3 dB, left stays left, LFE is omitted, height folds to its side.
             var bed = new ObjectRenderer(ObjectOutput.Speakers).Render(Block(0, 4, 4, 4, new byte[] { 0, 2, 3, 8 }, (f, l) => l == 0 || l == 1 ? Full / 2 : l == 2 ? Full : 0));
             assert(Math.Abs(bed[0] - 0.85355339f) < 1e-4f && Math.Abs(bed[1] - 0.35355339f) < 1e-4f, "object renderer: bed fold puts left on left, centre at -3 dB on both, drops LFE");
@@ -89,6 +90,16 @@ namespace CineAdapt.Windows {
             var dupBed = (byte[])record.Clone(); BitConverter.GetBytes((ushort)2).CopyTo(dupBed, 20); BitConverter.GetBytes((ushort)3).CopyTo(dupBed, 18); dupBed[25] = 0; BitConverter.GetBytes((ushort)0).CopyTo(dupBed, 22);
             assert(Throws(() => ObjectBlocks.Parse(nan, nan.Length)) && Throws(() => ObjectBlocks.Parse(farFrame, farFrame.Length)) && Throws(() => ObjectBlocks.Parse(badLane, badLane.Length))
                 && Throws(() => ObjectBlocks.Parse(dupBed, dupBed.Length)) && Throws(() => ObjectBlocks.Parse(record, record.Length - 1)), "object block parser: NaN pose, far-future event, event on a bed lane, duplicate speaker and a partial record are rejected");
+        }
+
+        // Dolby Vision source reporting (kept here with the other synthetic-data checks).
+        static void VerifyDolbyVisionReporting(Action<bool, string> assert) {
+            var tracks = MpvBackend.ParseTracks(Json.Read("[{\"id\":1,\"type\":\"video\",\"codec\":\"hevc\",\"dolby-vision-profile\":8,\"dolby-vision-level\":6},{\"id\":2,\"type\":\"video\",\"codec\":\"hevc\"}]"));
+            assert(tracks.Count == 2 && tracks[0].DolbyVisionProfile == 8 && tracks[0].DolbyVisionLevel == 6 && tracks[1].DolbyVisionProfile == 0, "Dolby Vision profile and level are read from the demuxer's track list, absent means 0");
+            bool loss8, loss7;
+            string p8 = SourcePresentation.DolbyVisionNote(8, out loss8), p7 = SourcePresentation.DolbyVisionNote(7, out loss7);
+            assert(p8.Contains("cannot signal Dolby Vision") && p8.Contains("HDR10 or SDR") && !loss8, "Dolby Vision 8 note states that only HDR10 or SDR is output and is not flagged as a loss");
+            assert(p7.Contains("enhancement layer is not reconstructed") && loss7, "Dolby Vision 7 note flags the unreconstructed enhancement layer");
         }
 
         // Summary of one real decoded fixture rendered both ways; used by the objects command.

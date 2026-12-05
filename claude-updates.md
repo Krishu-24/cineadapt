@@ -68,7 +68,18 @@ Scope: the Windows port on branch `windows-port`. The Mac and iPad targets were 
 - **What the evidence does not show.** Both Atmos conformance fixtures are essentially silent (raw peaks 16 and 0 of 8,388,608; the bed is a lone LFE lane), so rendered *loudness and spatial quality are unverified*; only structure, finiteness, timing, state continuity and "silent in, silent out" are proven. It is not Dolby's renderer and not HRTF binaural (no elevation cue; front/back is a level change). Windows' `ObjectOutput.Speakers` is a stereo fold, not a multichannel speaker render.
 - **Not done, and why.** (1) Playback integration: there is no Windows TrueHD packet demuxer (the container probe reads headers only), so objects cannot be taken from an MKV, and the rendered audio would need its own clock-locked WASAPI output with mpv's audio disabled; both are separate designs that need a decision, not a patch. (2) Dolby Vision Profile 7 FEL: see section 9.
 
-## 9. What remains and why it was not done
+## 9. Player controls and Dolby Vision reporting (this update)
+
+User report: no Dolby Vision choice like the Mac's for a Dolby Vision movie, and the player UI looked stretched, scattered and unlike the Mac.
+
+- **Why there is no "Dolby Vision" choice on Windows (kept honest, not faked).** On the Mac the choice sends the picture and its Dolby Vision metadata to the system display layer, which does the Dolby Vision output. A Windows mpv player has no equivalent: it can only output HDR10 or SDR, and the "HDR10 Base" choice passes `dolbyvision=no` to mpv. Also, this laptop's panel is SDR (see the baseline), so nothing could produce Dolby Vision here. Adding a picker entry that did nothing would break the fidelity rule (never claim DV from metadata alone), so none was added.
+- **What was added instead: detection and an explicit statement.** `MediaTrack.DolbyVisionProfile/Level` are read from mpv's track list (`dolby-vision-profile` / `-level`; the strings exist in the bundled mpv 0.42, but **no Dolby Vision file was available to confirm a live reading**). When a source declares Dolby Vision, the picture line shows `Dolby Vision P<n>` and the Advanced Playback panel says: this player outputs HDR10 or SDR; Automatic lets the renderer use the metadata (unverified); HDR10 Base ignores it. Profile 7 additionally says the enhancement layer is not reconstructed, in the loss colour. 3 new checks (96/96).
+- **Controls were hard to read.** The transport bar was 10 % opaque, so on bright video the time, slider and icons washed out (seen in a screenshot of the colour-bar fixture). It is now about 84 % opaque dark with a light edge.
+- **The Advanced panel overlapped the bar.** It was anchored to the settings button with a fixed offset, so it sat on top of the bar and was clipped. It is now anchored to the bar, right-aligned and above it, so the panel and bar never overlap; a spacing row was added for the new note.
+- **Checked by screenshot** (fullscreen on the 1920×1200 display at 125 % scaling): bar readable, panel above and right-aligned, no overlap, controls structured as on the Mac. Library page checked too and unchanged.
+- **Not verified.** I do not have the user's Avatar file, so I could not reproduce "stretched" with that exact movie; the fixes above address what the screenshots showed. If the problem persists with a specific file or window size, a screenshot of it is the fastest way to pin it down.
+
+## 10. What remains and why it was not done
 
 | Item | Blocker |
 |---|---|

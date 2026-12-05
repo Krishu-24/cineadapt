@@ -1,4 +1,4 @@
-<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" CornerRadius="16" Background="#1A000000" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="20,12">
+<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" CornerRadius="16" Background="#D6121315" BorderBrush="#2EFFFFFF" BorderThickness="1" Padding="20,12">
   <StackPanel>
     <TextBlock x:Name="Status" FontSize="12" Foreground="#DDFFFFFF" Margin="0,0,0,7" Visibility="Collapsed"/>
     <Grid Margin="0,0,0,9"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="Elapsed" Text="0:00:00" FontSize="12" Foreground="White" VerticalAlignment="Center" FontFamily="Consolas"/><Slider x:Name="Seek" Grid.Column="1" Minimum="0" Maximum="1" Margin="11,0" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" IsMoveToPointEnabled="True" SmallChange="1" LargeChange="10"/><TextBlock x:Name="Duration" Grid.Column="2" Text="0:00:00" FontSize="12" Foreground="#99FFFFFF" FontFamily="Consolas" VerticalAlignment="Center"/></Grid>
@@ -6,11 +6,11 @@
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button x:Name="Back" Style="{DynamicResource PlainButton}" Width="36" Padding="7" ToolTip="Back 10 seconds (←)"/><Button x:Name="Toggle" Style="{DynamicResource PlainButton}" Width="40" Margin="18,0" Padding="9,6" ToolTip="Play/Pause (Space)"/><Button x:Name="Forward" Style="{DynamicResource PlainButton}" Width="36" Padding="7" ToolTip="Forward 10 seconds (→)"/></StackPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="AdvancedButton" Style="{DynamicResource PlainButton}" Width="32" Padding="7" ToolTip="Advanced Playback" Margin="0,0,13,0"/><Button x:Name="Fullscreen" Style="{DynamicResource PlainButton}" Width="32" Padding="7" ToolTip="Full Screen (F11)"/></StackPanel>
     </Grid>
-    <Popup x:Name="Advanced" Placement="Top" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="-12" HorizontalOffset="-300">
+    <Popup x:Name="Advanced" Placement="Top" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="-10" HorizontalOffset="0">
       <Border Width="346" CornerRadius="12" Background="#F5222224" BorderBrush="#35FFFFFF" BorderThickness="1" Padding="18">
         <ScrollViewer x:Name="AdvancedScroll" MaxHeight="650" VerticalScrollBarVisibility="Auto"><StackPanel>
           <TextBlock Text="Advanced Playback" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,13"/>
-          <TextBlock Text="Picture" FontSize="12" Margin="0,0,0,5"/><ComboBox x:Name="Picture"/><TextBlock x:Name="PictureSummary" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,6,0,13"/>
+          <TextBlock Text="Picture" FontSize="12" Margin="0,0,0,5"/><ComboBox x:Name="Picture"/><TextBlock x:Name="PictureSummary" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"/><TextBlock x:Name="PictureNote" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,6,0,0" Visibility="Collapsed"/><Border Height="13"/>
           <TextBlock x:Name="SoundSummary" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,0,9"/>
           <TextBlock Text="Audio output" FontSize="12" Margin="0,0,0,5"/><ComboBox x:Name="Sound" Margin="0,0,0,13"/>
           <TextBlock x:Name="Loss" FontSize="11" Foreground="{DynamicResource Issue}" Margin="0,0,0,9"/>

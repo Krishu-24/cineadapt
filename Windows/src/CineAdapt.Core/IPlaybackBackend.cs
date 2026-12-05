@@ -17,6 +17,8 @@ namespace CineAdapt.Core {
     internal sealed class MediaTrack {
         internal int Id; internal TrackKind Kind; internal string Codec, Profile, Language, Title;
         internal double Width, Height, FramesPerSecond, SampleRate; internal int Channels;
+        // Dolby Vision configuration the demuxer read from the container (0 = none reported). A source fact, not an output.
+        internal int DolbyVisionProfile, DolbyVisionLevel;
     }
 
     internal sealed class Chapter {

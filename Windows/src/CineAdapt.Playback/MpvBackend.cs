@@ -214,7 +214,7 @@ namespace CineAdapt.Windows {
                 }
             }
         }
-        static IReadOnlyList<MediaTrack> ParseTracks(object raw) {
+        internal static IReadOnlyList<MediaTrack> ParseTracks(object raw) {
             var list = new List<MediaTrack>();
             foreach (object item in Json.Array(raw)) {
                 if (list.Count >= 512)
@@ -234,7 +234,9 @@ namespace CineAdapt.Windows {
                     Height = Json.Number(Json.Get(item, "demux-h"), 0),
                     FramesPerSecond = Json.Number(Json.Get(item, "demux-fps"), 0),
                     Channels = (int)Json.Number(Json.Get(item, "demux-channel-count"), 0),
-                    SampleRate = Json.Number(Json.Get(item, "demux-samplerate"), 0)
+                    SampleRate = Json.Number(Json.Get(item, "demux-samplerate"), 0),
+                    DolbyVisionProfile = (int)Json.Number(Json.Get(item, "dolby-vision-profile"), 0),
+                    DolbyVisionLevel = (int)Json.Number(Json.Get(item, "dolby-vision-level"), 0)
                 });
             }
             return list;
