@@ -14,6 +14,8 @@ namespace CineAdapt.Windows {
                     return Checks.Run();
                 case "isolation":
                     return Checks.RunIsolation();
+                case "skip":
+                    return Checks.RunSkip();
                 case "objects":
                     return Checks.RunObjects();
                 case "scale":
@@ -40,6 +42,10 @@ namespace CineAdapt.Windows {
                         return AudioPassthroughCheck.Run(args[1], args.Length >= 3 && Int32.TryParse(args[2], out seconds) && seconds > 0 && seconds <= 120 ? seconds : 20, args.Length >= 4 ? args[3] : null, args.Length >= 5 && Double.TryParse(args[4], out startAt) && startAt >= 0 ? startAt : 900, args.Length == 6 ? args[5] : null);
                     }
                     break;
+                case "library-selection":
+                    if (args.Length == 2 || (args.Length == 3 && args[2] == "metadata-only"))
+                        return LibrarySelectionCheck.Run(args[1], args.Length == 3);
+                    break;
                 case "player-freeze":
                     if (args.Length >= 3) return PlayerFreezeCheck.Run(args[1], args[2], args.Length >= 4 ? args[3] : null);
                     break;
@@ -48,7 +54,7 @@ namespace CineAdapt.Windows {
                         return MovieCheck.Run(args[1]);
                     break;
             }
-            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | isolation | objects | scale | build-objects | baseline | dolby-vision <file> [display] | audio-passthrough <file> [seconds] [codec] [startSeconds] [display] | new-runtime-key <dir> | sign-runtime <key.pem> | player-freeze <file> <open|audio|bitstream|pcm> [codec] | movies <folder>\r\n");
+            File.WriteAllText(Path.Combine(Runtime.Root, "checks-usage.txt"), "Commands: self-test | skip | isolation | objects | scale | build-objects | baseline | dolby-vision <file> [display] | audio-passthrough <file> [seconds] [codec] [startSeconds] [display] | new-runtime-key <dir> | sign-runtime <key.pem> | player-freeze <file> <open|controls|audio|bitstream|pcm> [codec] | movies <folder>\r\n");
             return 2;
         }
     }

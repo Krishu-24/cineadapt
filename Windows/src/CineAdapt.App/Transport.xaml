@@ -8,6 +8,8 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition Width="*"/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
       <TextBlock x:Name="Elapsed" Text="0:00:00" FontSize="13" FontWeight="SemiBold" TextWrapping="NoWrap" VerticalAlignment="Center"/>
       <Slider x:Name="Seek" Grid.Column="1" Minimum="0" Maximum="1" VerticalAlignment="Center" IsMoveToPointEnabled="True" SmallChange="5" LargeChange="30" AutomationProperties.Name="Seek"/>
+      <!-- Marked scenes on the timeline: filled while they are skipped, faint while skipping is off. -->
+      <Canvas x:Name="SkipMarks" Grid.Column="1" Height="4" VerticalAlignment="Center" IsHitTestVisible="False" ClipToBounds="True"/>
       <TextBlock x:Name="Duration" Grid.Column="2" Text="0:00:00" FontSize="13" Foreground="{DynamicResource Muted}" TextAlignment="Right" TextWrapping="NoWrap" VerticalAlignment="Center"/>
     </Grid>
     <!-- Controls: formats left, transport centred, view controls right. -->
@@ -20,6 +22,7 @@
         <Button x:Name="Forward" Style="{DynamicResource IconButton}" ToolTip="Forward 10 seconds (→)" AutomationProperties.Name="Forward 10 seconds"/>
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <Button x:Name="SkipIndicator" Style="{DynamicResource PlainButton}" Padding="0" Margin="0,0,8,0" Visibility="Collapsed" AutomationProperties.Name="Skip marked scenes"><Border x:Name="SkipPill" CornerRadius="13" BorderThickness="1" Padding="11,4"><TextBlock x:Name="SkipPillText" FontSize="12" FontWeight="SemiBold" TextWrapping="NoWrap"/></Border></Button>
         <Button x:Name="AdvancedButton" Style="{DynamicResource IconButton}" ToolTip="Playback settings: picture, sound, audio, subtitles" AutomationProperties.Name="Playback settings"/>
         <Button x:Name="Fullscreen" Style="{DynamicResource IconButton}" Margin="4,0,0,0" ToolTip="Full screen (F11)" AutomationProperties.Name="Full screen"/>
       </StackPanel>
@@ -55,6 +58,7 @@
 
               <StackPanel x:Name="AudioRow"><TextBlock Text="AUDIO TRACK" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,22,0,8"/><ComboBox x:Name="Audio" AutomationProperties.Name="Audio track"/></StackPanel>
               <StackPanel x:Name="SubtitleRow"><TextBlock Text="SUBTITLES" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,18,0,8"/><ComboBox x:Name="Subtitles" AutomationProperties.Name="Subtitles"/></StackPanel>
+              <StackPanel x:Name="SkipRow"><TextBlock Text="MARKED SCENES" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,18,0,4"/><CheckBox x:Name="SkipMarked" Content="Skip marked scenes" ToolTip="Applies to every movie. Turning it off keeps the saved ranges."/><TextBlock x:Name="SkipSummary" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,2,0,8"/><Button x:Name="EditMarked" Style="{DynamicResource PlainButton}" Background="#14FFFFFF" HorizontalAlignment="Left" Content="Edit marked scenes…" AutomationProperties.Name="Edit marked scenes"/></StackPanel>
               <StackPanel x:Name="ChapterRow"><TextBlock Text="CHAPTERS" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,18,0,8"/><ComboBox x:Name="Chapters" AutomationProperties.Name="Chapters"/></StackPanel>
 
               <Border Height="1" Background="{DynamicResource Edge}" Margin="0,22,0,10"/>

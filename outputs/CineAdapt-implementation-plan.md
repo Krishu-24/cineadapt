@@ -2,7 +2,7 @@
 
 | Decision | Working plan · 24 November 2026 |
 |---|---|
-| First usable milestone | Choose a movie folder, browse its MKVs immediately, and inspect one title on hover or keyboard focus. |
+| First usable milestone | Choose a movie folder, browse its MKVs immediately, and inspect a title when the viewer selects it. |
 | Playback architecture | SwiftUI library, isolated file analyzer, deterministic planner, supervised playback backend. Start MKV playback experiments with mpv. Evaluate Apple audio rendering on a matched clip before committing to a second playback engine. |
 | Default scope | One explicitly selected local folder, top-level files, session-only index. Include subfolders and remember the folder through separate user choices. |
 | Meaning of “best” | Highest source fidelity achievable with the selected tracks, installed backend, current screen and audio route, subject to smooth playback. Unknown capabilities stay visible. |
@@ -20,11 +20,11 @@
 ## 2. Library and playback experience
 
 1. **Choose Folder** opens the native macOS picker. A quiet toolbar shows the collection name, search and view controls. A scrollable shelf or compact list shows local titles as soon as filenames are available. The filename supplies a display title only. Start with typographic tiles so a large folder opens without thumbnail decoding or external poster requests.
-2. **Hover or focus** on a title to populate a stable bottom details bar. Click its info button to pin and expand it. Support arrow keys, Escape, VoiceOver and Reduce Motion. Keep focus on the title as metadata arrives. Playback starts through a separate Play action.
+2. **Select a title** by click, tap, or keyboard selection to show its details. Hover may highlight a row. Only selection starts inspection or changes the details on the main screen. Support arrow keys, Escape, VoiceOver and Reduce Motion. Keep focus on the title as metadata arrives. Playback starts through a separate Play action.
 3. **Progressive disclosure** keeps the bar readable. Its first line shows title, source format, predicted picture treatment and active audio route. Expand for resolution, frame rate, aspect, bit depth/chroma, HDR metadata, audio languages/codecs/layouts, subtitles, chapters, and precise limits of inspection.
 4. **Playback** reuses the same panel for live diagnostics. Keep fullscreen, seek, audio/subtitle selection, chapters and volume accessible. If a display move, headphone disconnect or sustained frame loss changes the plan, show the old path, new path and reason.
 
-| Illustrative hover bar for one hypothetical title | What the viewer learns |
+| Illustrative selection details for one hypothetical title | What the viewer learns |
 |---|---|
 | Source · 2160p HEVC · Dolby Vision P7 · English TrueHD 7.1 | Container signals a base layer, EL and RPU. EL type still unknown. |
 | Picture · HDR10-compatible base → SDR tone map | Example assumes a verified compatible base, a known SDR destination and a backend that supports the conversion. Detail view explains highlight compression, original aspect and cadence. Source file stays intact. |

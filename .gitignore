@@ -27,6 +27,8 @@ WindowsBuild/
 *.ipa
 *.pkg
 *.app/
+# The Windows app project folder is not a macOS bundle (Windows paths ignore case).
+!Windows/src/CineAdapt.App/
 *.p12
 *.pfx
 *.mobileprovision

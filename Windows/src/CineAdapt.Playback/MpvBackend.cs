@@ -26,6 +26,15 @@ namespace CineAdapt.Windows {
         readonly Dictionary<string, object> properties = new Dictionary<string, object>();
         int nextId, restarts, seekGeneration; volatile bool disposed, loaded;
         int rebuffers; double lastSeekMilliseconds;
+        // ---- Marked scenes ----
+        // The boundary is enforced inside mpv: its `end` option is armed at the start of the next marked range, so the player core
+        // clips audio and video exactly there (verified sample- and frame-exact on a generated fixture). A guard in this class, not
+        // a UI timer, then seeks past the range. Seeks are planned so the player never decodes-and-shows a frame inside a range.
+        IReadOnlyList<SkipRange> skip = new SkipRange[0]; double hardEnd; double? armedEnd; double armedStart = -1; volatile bool opened;
+        readonly SemaphoreSlim skipGate = new SemaphoreSlim(1, 1), skipSignal = new SemaphoreSlim(0, 1);
+        int skipJumps; SkipRange? lastSkip; DateTime lastSkipAt; string skipFault; readonly Queue<DateTime> recentJumps = new Queue<DateTime>();
+        // Development checks only: write what the headless helper presented (frames and audio) to the sandbox capture folder.
+        internal string CaptureForCheck;
         public int Rebuffers {
             get {
                 lock (gate)
@@ -59,7 +68,7 @@ namespace CineAdapt.Windows {
                 return value;
             }
         }
-        VideoSurface surface; PlayerAction uiAction;
+        volatile VideoSurface surface; PlayerAction uiAction;
         public PlayerAction ConsumeUiAction() {
             lock (gate) {
                 var result = uiAction;
@@ -73,10 +82,7 @@ namespace CineAdapt.Windows {
             if (current != null)
                 current.Place(screenBounds, visible, raiseToTop);
         }
-        public bool VideoAbove(IntPtr window) {
-            var current = surface;
-            return current == null || current.IsAbove(window);
-        }
+        public IntPtr VideoWindow => surface?.Handle ?? IntPtr.Zero;
         readonly StringBuilder logTail = new StringBuilder();
         internal string HelperLog {
             get {
@@ -148,7 +154,28 @@ namespace CineAdapt.Windows {
         }
         public bool EndReached {
             get {
-                return Flag("eof-reached");
+                if (!Flag("eof-reached")) {
+                    // Opened paused at the start of a marked ending, mpv shows the last safe frame without reporting end of file.
+                    double? end, at = Real("time-pos");
+                    double start;
+                    lock (gate) {
+                        end = armedEnd;
+                        start = armedStart;
+                    }
+                    if (start < 0 || !end.HasValue || !at.HasValue || at.Value < end.Value - 0.1 || Flag("seeking"))
+                        return false;
+                    var armedRanges = Effective();
+                    int armedIndex = IndexOfStart(armedRanges, start);
+                    return armedIndex >= 0 && Final(armedRanges, armedIndex);
+                }
+                // A stop at the start of a marked range that has safe content after it is not the end: the guard is moving past it.
+                lock (gate) {
+                    if (skipFault != null || armedStart < 0 || skip.Count == 0)
+                        return true;
+                }
+                var ranges = Effective();
+                int index = IndexOfStart(ranges, armedStart);
+                return index < 0 || Final(ranges, index);
             }
         }
         public bool Seekable {
@@ -282,41 +309,305 @@ namespace CineAdapt.Windows {
             return list;
         }
 
+        public SkipReport Skip {
+            get {
+                lock (gate)
+                    return new SkipReport { Active = skip.Count > 0, Ranges = skip.Count, Jumps = skipJumps, Last = lastSkip, LastAt = lastSkipAt, Fault = skipFault };
+            }
+        }
+        bool SkipActive {
+            get {
+                lock (gate)
+                    return skip.Count > 0;
+            }
+        }
+        // The saved ranges clipped to the movie (a range past the end is ignored, one running past it ends there).
+        IReadOnlyList<SkipRange> Effective() {
+            IReadOnlyList<SkipRange> current;
+            lock (gate)
+                current = skip;
+            return SkipRanges.Clip(current, Real("duration") ?? 0);
+        }
+        static int IndexOfStart(IReadOnlyList<SkipRange> ranges, double start) {
+            for (int i = 0; i < ranges.Count; i++)
+                if (Math.Abs(ranges[i].Start - start) < 0.002)
+                    return i;
+            return -1;
+        }
+        // A range that runs to the end of the movie: reaching it is the end of playback.
+        bool Final(IReadOnlyList<SkipRange> ranges, int index) {
+            double duration = Real("duration") ?? 0;
+            return duration > 0 && ranges[index].End >= duration - 0.05;
+        }
+        // Matroska stores timestamps in whole milliseconds, so a frame's decoded time can be up to half a millisecond early. The
+        // boundary is armed 2 ms before a range starts as a margin for that (2 ms of safe content is not played). Measured on the
+        // timecoded fixture: video stops on the last frame before the range and audio before its first sample. After a jump, video
+        // resumes on the range's end frame exactly; mpv aligns audio to that frame, which can let one sample (about 0.02 ms) from
+        // just before the end through.
+        const double Guard = 0.002;
+        static double Stop(SkipRange range) {
+            return Math.Max(0, range.Start - Guard);
+        }
+        static string Seconds(double value) {
+            return value.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
+        }
+        public async Task SetSkipRanges(IReadOnlyList<SkipRange> ranges) {
+            var merged = SkipRanges.Merge(ranges ?? new SkipRange[0]);
+            lock (gate) {
+                skip = merged;
+                skipFault = null;
+                recentJumps.Clear();
+            }
+            if (!opened || disposed)
+                return;
+            await skipGate.WaitAsync();
+            try {
+                await Rearm();
+            } finally { skipGate.Release(); }
+        }
+        async Task<double> FreshPosition() {
+            try {
+                return Json.Number(await Get("time-pos"), Real("time-pos") ?? armedEnd ?? 0);
+            } catch (IOException) { return Real("time-pos") ?? armedEnd ?? 0; }
+        }
+        async Task Arm(double? end, double start) {
+            await Set("end", end.HasValue ? Seconds(end.Value) : "none");
+            lock (gate) {
+                armedEnd = end;
+                armedStart = start;
+            }
+        }
+        // Where the player really goes for a landing point, and which `end` to arm. Never seeks into a marked range: a landing
+        // inside one (only possible when an incomplete file caps seeking) or at the very end of a movie whose ending is marked
+        // stops at that range's start instead, so nothing of it is presented.
+        void Plan(IReadOnlyList<SkipRange> ranges, double landed, out double target, out double? end, out double start) {
+            double duration = Real("duration") ?? 0;
+            target = landed;
+            int armed;
+            int inside = SkipRanges.Containing(ranges, landed);
+            if (inside >= 0) {
+                target = ranges[inside].Start;
+                armed = inside;
+            } else if (duration > 0 && landed >= duration - 0.05 && ranges.Count > 0 && Final(ranges, ranges.Count - 1)) {
+                armed = ranges.Count - 1;
+                target = ranges[armed].Start;
+            } else armed = SkipRanges.NextAfter(ranges, landed);
+            end = armed >= 0 ? Stop(ranges[armed]) : (double?)null;
+            start = armed >= 0 ? ranges[armed].Start : -1;
+            if (hardEnd > 0 && (end == null || hardEnd < end.Value)) {
+                end = hardEnd;
+                start = -1;
+            }
+        }
+        // Moves from `current` towards `target` under the skip rules. Caller holds skipGate.
+        async Task SeekCore(double current, double target) {
+            var ranges = Effective();
+            double landed = SkipRanges.Land(ranges, current, target);
+            if (Container != null && Container.Incomplete)
+                landed = Math.Max(0, Math.Min(AvailableSeekLimit, landed));
+            double destination, start; double? end;
+            Plan(ranges, landed, out destination, out end, out start);
+            double? previous;
+            lock (gate)
+                previous = armedEnd;
+            bool later = !Nullable.Equals(previous, end) && previous.HasValue && (!end.HasValue || end.Value > previous.Value);
+            // Moving the boundary later while playback is about to reach the old one could let the old range start before the
+            // seek takes effect; pause around that switch (and restore playing afterwards).
+            // Likewise when the new boundary is armed after the seek and lies just after the destination.
+            bool playing = !Flag("pause") && !Flag("eof-reached");
+            bool hold = playing && ((later && current < previous.Value && previous.Value - current < 1.5) || (end.HasValue && end.Value < current && end.Value - destination < 1.5));
+            if (hold)
+                await Set("pause", true);
+            try {
+                if (end.HasValue && end.Value < current) {
+                    // An earlier boundary than the present position: seek first so the player is not stopped mid-seek.
+                    await SeekRaw(destination, () => Arm(end, start));
+                } else {
+                    await Arm(end, start);
+                    await SeekRaw(destination, null);
+                }
+            } finally {
+                if (hold)
+                    try { await Set("pause", false); } catch (IOException) { } catch (TimeoutException) { }
+            }
+            try { await Get("eof-reached"); } catch (IOException) { }
+        }
+        // After the ranges or the setting changed. Caller holds skipGate.
+        async Task Rearm() {
+            var ranges = Effective();
+            await Set("keep-open-pause", ranges.Count == 0);
+            double position = await FreshPosition();
+            bool stopped = Object.Equals(await Get("eof-reached"), true);
+            double duration = Real("duration") ?? 0;
+            if (ranges.Count == 0) {
+                await Arm(hardEnd > 0 ? hardEnd : (double?)null, -1);
+                // Stopped at a former boundary with the movie still going: continue from there.
+                if (stopped && (duration <= 0 || position < duration - 0.25) && (hardEnd <= 0 || position < hardEnd - 0.25))
+                    await SeekRaw(position, null);
+                return;
+            }
+            int inside = SkipRanges.Containing(ranges, position);
+            if (inside >= 0) {
+                await SeekCore(position, ranges[inside].End);
+                return;
+            }
+            double destination, start; double? end;
+            Plan(ranges, position, out destination, out end, out start);
+            await Arm(end, start);
+            if (stopped && (duration <= 0 || position < duration - 0.25) && (!end.HasValue || end.Value > position + 0.01))
+                await SeekRaw(position, null);
+        }
+        // Runs at every stop while skipping is on. A stop at a marked range's start moves past the range; a stop at the start of a
+        // range that runs to the end of the movie is the end of playback. Caller holds skipGate.
+        async Task GuardOnce() {
+            if (!SkipActive || !Flag("eof-reached") || Flag("seeking"))
+                return;
+            if (!Object.Equals(await Get("eof-reached"), true))
+                return;
+            var ranges = Effective();
+            double position = await FreshPosition(), duration = Real("duration") ?? 0, target;
+            double? end; double start;
+            lock (gate) {
+                end = armedEnd;
+                start = armedStart;
+            }
+            int index = SkipRanges.Containing(ranges, position);
+            if (index < 0 && start >= 0 && end.HasValue && position >= end.Value - 0.75)
+                index = IndexOfStart(ranges, start);
+            // A seek that bypassed the planner past the armed boundary stops immediately, and mpv then reports a meaningless time
+            // (measured: near 0). The stop still came from the armed range, so continue after it rather than trust that time.
+            bool implausible = start >= 0 && end.HasValue && position < end.Value - 0.75 && !(Container != null && Container.Incomplete);
+            if (implausible)
+                index = IndexOfStart(ranges, start);
+            Note("stop at " + Seconds(position) + " s, armed " + (end.HasValue ? Seconds(end.Value) : "none") + (implausible ? " (time not plausible)" : "") + ", range " + (index >= 0 ? ranges[index].ToString() : "none"));
+            if (index >= 0) {
+                if (Final(ranges, index))
+                    return;
+                target = implausible ? ranges[index].End : Math.Max(position, ranges[index].End);
+            } else if (end.HasValue && position > end.Value + 0.25 && (duration <= 0 || position < duration - 0.25)) {
+                target = position; // an unplanned seek passed the boundary into safe content: re-arm and continue
+            } else return; // the real end of the file or of a preview
+            lock (gate) {
+                DateTime now = DateTime.UtcNow;
+                recentJumps.Enqueue(now);
+                while (recentJumps.Count > 0 && now - recentJumps.Peek() > TimeSpan.FromSeconds(3))
+                    recentJumps.Dequeue();
+                if (recentJumps.Count > 12) {
+                    skipFault = "Scene skipping stopped: the movie kept reaching marked ranges faster than it could play. Check the ranges.";
+                    return;
+                }
+            }
+            await SeekCore(implausible ? ranges[index].Start : position, target);
+            if (index >= 0)
+                lock (gate) {
+                    skipJumps++;
+                    lastSkip = ranges[index];
+                    lastSkipAt = DateTime.UtcNow;
+                }
+        }
+        void Note(string text) {
+            lock (gate) {
+                if (logTail.Length < 65536)
+                    logTail.Append("[marked scenes] " + text + "\n");
+            }
+        }
+        async Task GuardLoop() {
+            while (!disposed) {
+                await skipSignal.WaitAsync(150);
+                if (disposed)
+                    break;
+                if (!SkipActive || !Flag("eof-reached"))
+                    continue;
+                lock (gate) {
+                    if (skipFault != null)
+                        continue;
+                }
+                await skipGate.WaitAsync();
+                try {
+                    await GuardOnce();
+                } catch (Exception) { } finally { skipGate.Release(); }
+            }
+        }
+
         public Task Open(string path, PlaybackPlan plan, IntPtr window, bool headless, bool muted, double start, double endAt = 0) {
-            return OpenCore(path, plan, window, headless, muted, start, endAt, false);
+            return Task.Run(() => OpenCore(path, plan, window, headless, muted, start, endAt, false));
         }
         // Development check only: demux a raw TrueHD elementary stream.
         internal Task OpenRawTrueHdReference(string path, PlaybackPlan plan) {
-            return OpenCore(path, plan, IntPtr.Zero, true, true, 0, 0, true);
+            return Task.Run(() => OpenCore(path, plan, IntPtr.Zero, true, true, 0, 0, true));
         }
         async Task OpenCore(string path, PlaybackPlan plan, IntPtr window, bool headless, bool muted, double start, double endAt, bool rawTrueHdReference) {
-            string executable = await Task.Run(() => Runtime.Verify("mpv.exe"));
+            string executable = Runtime.Verify("mpv.exe");
             if (disposed)
                 throw new OperationCanceledException();
             string pipe = "cineadapt-" + Guid.NewGuid().ToString("N");
             // Never bind the inherited server handle to the CLR completion port:
             // mpv issues its own OVERLAPPED operations in a different address space.
             using (var server = PrivatePipe.Create(pipe)) {
-                client = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+                lock (gate) {
+                    if (disposed) throw new OperationCanceledException();
+                    client = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
+                }
                 client.Connect(2000);
                 server.Connected();
                 using (var media = SandboxedProcess.OpenMedia(path)) {
                     Container = await ContainerProbe.Read(media, () => disposed);
                     media.Seek(0, SeekOrigin.Begin);
-                    var args = Options(plan, window, headless, muted, Container.Incomplete ? 0 : start);
+                    // Marked scenes apply from the first frame: a start inside a range opens stopped at that range's start (nothing of
+                    // it is shown) and the guard moves past it once the duration is known; otherwise `end` is armed at the next range.
+                    double begin = Container.Incomplete ? 0 : start;
+                    hardEnd = endAt > 0 ? endAt : 0;
+                    List<SkipRange> initial;
+                    lock (gate)
+                        initial = SkipRanges.Merge(skip);
+                    double? initialEnd = null; double initialStart = -1;
+                    if (initial.Count > 0) {
+                        int inside = SkipRanges.Containing(initial, begin);
+                        if (inside >= 0)
+                            begin = initial[inside].Start;
+                        int next = inside >= 0 ? inside : SkipRanges.NextAfter(initial, begin);
+                        if (next >= 0) {
+                            initialEnd = Stop(initial[next]);
+                            initialStart = initial[next].Start;
+                        }
+                    }
+                    if (hardEnd > 0 && (initialEnd == null || hardEnd < initialEnd.Value)) {
+                        initialEnd = hardEnd;
+                        initialStart = -1;
+                    }
+                    var args = Options(plan, window, headless, muted, begin);
                     if (rawTrueHdReference) {
                         args.Add("--demuxer=lavf");
                         args.Add("--demuxer-lavf-format=truehd");
                     }
-                    if (endAt > 0)
-                        args.Add("--end=" + endAt.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    if (initialEnd.HasValue)
+                        args.Add("--end=" + Seconds(initialEnd.Value));
+                    if (initial.Count > 0)
+                        args.Add("--keep-open-pause=no");
+                    lock (gate) {
+                        armedEnd = initialEnd;
+                        armedStart = initialStart;
+                    }
+                    if (CaptureForCheck != null && headless) {
+                        args[args.IndexOf("--vo=null")] = "--vo=image";
+                        args[args.IndexOf("--ao=null")] = "--ao=pcm";
+                        args.Add("--vo-image-format=png");
+                        args.Add("--vo-image-outdir=" + Path.Combine(CaptureForCheck, "frames"));
+                        args.Add("--ao-pcm-file=" + Path.Combine(CaptureForCheck, "audio.wav"));
+                    }
                     args.Add("--input-ipc-client=handle://" + server.Handle.ToInt64().ToString());
                     args.Add("--");
                     args.Add("fd://0");
+                    if (disposed) throw new OperationCanceledException();
+                    // Creating the AppContainer and launching a helper can take time. Never hold
+                    // the state lock here: the UI reads playback properties and can close mid-open.
+                    var launched = SandboxedProcess.Start(executable, args, media, server.Handle, ResourceBudget.ProcessLimit, null, CaptureForCheck);
                     lock (gate) {
-                        if (disposed)
+                        if (disposed) {
+                            launched.Dispose(); // release the kill-on-close job
                             throw new OperationCanceledException();
-                        process = SandboxedProcess.Start(executable, args, media, server.Handle, ResourceBudget.ProcessLimit);
+                        }
+                        process = launched;
                     }
                 }
             }
@@ -327,7 +618,7 @@ namespace CineAdapt.Windows {
             Task log = Task.Run(() => DrainLog());
             await Request(new object[] { "request_log_messages", "info" }, 3000);
             if (!headless) {
-                string[][] bindings = { new[] { "SPACE", "cycle pause" }, new[] { "LEFT", "seek -10 relative+exact" }, new[] { "RIGHT", "seek 10 relative+exact" }, new[] { "1", "seek 3 relative+exact" }, new[] { "2", "seek 10 relative+exact" }, new[] { "3", "seek 60 relative+exact" }, new[] { "4", "seek 300 relative+exact" }, new[] { "!", "seek -3 relative+exact" }, new[] { "@", "seek -10 relative+exact" }, new[] { "#", "seek -60 relative+exact" }, new[] { "$", "seek -300 relative+exact" }, new[] { "F11", "script-message cineadapt-fullscreen" }, new[] { "ESC", "script-message cineadapt-exit-fullscreen" }, new[] { "MBTN_LEFT_DBL", "script-message cineadapt-fullscreen" } };
+                string[][] bindings = { new[] { "SPACE", "cycle pause" }, new[] { "LEFT", "seek -10 relative+exact" }, new[] { "RIGHT", "seek 10 relative+exact" }, new[] { "1", "seek 3 relative+exact" }, new[] { "2", "seek 10 relative+exact" }, new[] { "3", "seek 60 relative+exact" }, new[] { "4", "seek 300 relative+exact" }, new[] { "!", "seek -3 relative+exact" }, new[] { "@", "seek -10 relative+exact" }, new[] { "#", "seek -60 relative+exact" }, new[] { "$", "seek -300 relative+exact" }, new[] { "FORWARD", "seek 10 relative+exact" }, new[] { "REWIND", "seek -10 relative+exact" }, new[] { "F11", "script-message cineadapt-fullscreen" }, new[] { "ESC", "script-message cineadapt-exit-fullscreen" }, new[] { "MBTN_LEFT_DBL", "script-message cineadapt-fullscreen" } };
                 foreach (string[] binding in bindings) {
                     if (binding[1].StartsWith("seek ", StringComparison.Ordinal))
                         binding[1] = "script-message cineadapt-seek " + binding[1].Split(' ')[1];
@@ -340,13 +631,16 @@ namespace CineAdapt.Windows {
                 SandboxedProcess.Trace("IPC readers running");
             // Properties are bounded, coalesced and never persisted as playback history.
             string[] observed = { "demuxer-start-time", "time-pos", "duration", "pause", "eof-reached", "idle-active", "seeking", "paused-for-cache", "demuxer-cache-state", "track-list", "chapter-list", "aid", "sid", "chapter", "video-codec", "video-params", "video-out-params", "video-dec-params", "hwdec-current", "current-vo", "current-ao", "audio-codec-name", "audio-params", "audio-out-params", "audio-device", "audio-device-list", "display-fps", "estimated-vf-fps", "container-fps", "frame-drop-count", "decoder-frame-drop-count", "mistimed-frame-count", "vo-delayed-frame-count", "avsync", "speed", "volume", "mute", "seekable", "video-target-params" };
-            for (int i = 0; i < observed.Length; i++) {
-                if (SandboxedProcess.Trace != null)
-                    SandboxedProcess.Trace("Observe " + observed[i]);
-                await Request(new object[] { "observe_property", i + 1, observed[i] }, 3000);
-            }
+            // Writes are serialized by Request and replies carry individual request IDs.
+            // Register this fixed set together instead of waiting a round trip for each one.
+            await Task.WhenAll(observed.Select((name, index) =>
+                Request(new object[] { "observe_property", index + 1, name }, 3000)));
             var watch = Stopwatch.StartNew();
-            while ((!loaded || Json.Array(Property("track-list")).Length == 0) && watch.ElapsedMilliseconds < 12000 && !Ended && Failure == null)
+            // Observation replays current property values even if the client connected
+            // after file-loaded. A ready decoder must not wait for a past event.
+            while ((Json.Array(Property("track-list")).Length == 0 ||
+                    (!loaded && Property("time-pos") == null && Property("current-vo") == null && Property("current-ao") == null)) &&
+                    watch.ElapsedMilliseconds < 12000 && !disposed && !Ended && Failure == null)
                 await Task.Delay(50);
             if (Property("track-list") == null || Json.Array(Property("track-list")).Length == 0)
                 throw new IOException("The isolated player could not open this media. " + (Failure ?? "No supported tracks were reported."));
@@ -356,10 +650,19 @@ namespace CineAdapt.Windows {
                     await Task.Delay(50);
                 if (Property("current-vo") == null)
                     throw new IOException("The GPU renderer could not initialize. Playback remains stopped.");
-                surface = VideoSurface.Attach(process.Id, window);
+                var attached = VideoSurface.Attach(process.Id, window);
+                lock (gate) {
+                    if (disposed) {
+                        attached.Dispose();
+                        throw new OperationCanceledException();
+                    }
+                    surface = attached;
+                }
             }
             if (!headless)
                 await Set("pause", false);
+            opened = true;
+            Task guard = Task.Run((Func<Task>)GuardLoop);
             if (Container.Incomplete && start > 0)
                 await Seek(start, true);
             Task heartbeat = Task.Run(async delegate {
@@ -481,6 +784,8 @@ namespace CineAdapt.Windows {
                     string name = Json.Text(Json.Get(message, "name"));
                     object value = Json.Get(message, "data");
                     properties[name] = value;
+                    if (name == "eof-reached" && Object.Equals(value, true) && skipSignal.CurrentCount == 0)
+                        try { skipSignal.Release(); } catch (SemaphoreFullException) { }
                     if (name == "demuxer-cache-state")
                         availableEnd = Math.Max(availableEnd, Json.Number(Json.Get(value, "cache-end"), 0));
                     if (name == "time-pos" && Json.Number(value, 0) > 0.1)
@@ -578,16 +883,38 @@ namespace CineAdapt.Windows {
         public async Task Seek(double seconds, bool absolute) {
             if (Double.IsNaN(seconds) || Double.IsInfinity(seconds))
                 throw new ArgumentException("Invalid seek");
+            if (opened && SkipActive) {
+                // Seek bar, chapters, keys and remote buttons all arrive here: the destination follows the marked-scene rules.
+                await skipGate.WaitAsync();
+                try {
+                    double current = await FreshPosition(), duration = Real("duration") ?? 0;
+                    double target = Math.Max(0, absolute ? seconds : current + seconds);
+                    if (duration > 0)
+                        target = Math.Min(duration, target);
+                    await SeekCore(current, target);
+                } finally { skipGate.Release(); }
+                return;
+            }
             if (Container != null && Container.Incomplete) {
                 seconds = Math.Max(0, Math.Min(AvailableSeekLimit, absolute ? seconds : Json.Number(Property("time-pos"), 0) + seconds));
                 absolute = true;
             }
+            await SeekCommand(seconds, absolute, null);
+        }
+        Task SeekRaw(double seconds, Func<Task> afterCommand) {
+            return SeekCommand(seconds, true, afterCommand);
+        }
+        // Issues one exact seek and waits for playback to restart. afterCommand runs once the player has accepted the seek and
+        // before it resumes (mpv applies the seek in its next playback iteration, after already-queued commands).
+        async Task SeekCommand(double seconds, bool absolute, Func<Task> afterCommand) {
             int previous, generation = Interlocked.Increment(ref seekGeneration);
             lock (gate) {
                 seekClock = Stopwatch.StartNew();
                 previous = restarts;
             }
             await Request(new object[] { "seek", seconds, absolute ? "absolute+exact" : "relative+exact" }, 3000);
+            if (afterCommand != null)
+                await afterCommand();
             var deadline = Stopwatch.StartNew();
             while (!disposed && generation == seekGeneration && deadline.ElapsedMilliseconds < SeekDeadlineMilliseconds) {
                 lock (gate) {
@@ -623,7 +950,10 @@ namespace CineAdapt.Windows {
             throw new IOException("The selected audio track did not initialize. Select another track or Retry.");
         }
         public void Dispose() {
-            disposed = true;
+            lock (gate) {
+                if (disposed) return;
+                disposed = true;
+            }
             Fail("Playback closed.");
             if (surface != null)
                 surface.Dispose();

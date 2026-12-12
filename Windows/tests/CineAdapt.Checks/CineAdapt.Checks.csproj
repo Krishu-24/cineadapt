@@ -5,6 +5,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>CineAdapt.Windows</RootNamespace>
     <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
     <ApplicationManifest>..\..\src\CineAdapt.App\app.manifest</ApplicationManifest>
     <UseAppHost>true</UseAppHost>
     <AppHostDotNetSearch>AppRelative</AppHostDotNetSearch>

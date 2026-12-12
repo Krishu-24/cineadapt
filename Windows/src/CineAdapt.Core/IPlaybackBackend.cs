@@ -21,6 +21,11 @@ namespace CineAdapt.Core {
         internal int DolbyVisionProfile, DolbyVisionLevel;
     }
 
+    // What the backend did about marked scenes. Jumps counts boundaries it moved past during playback (not clamped seeks).
+    internal sealed class SkipReport {
+        internal bool Active; internal int Ranges, Jumps; internal SkipRange? Last; internal DateTime LastAt; internal string Fault;
+    }
+
     internal sealed class Chapter {
         internal double Time; internal string Title;
     }
@@ -112,6 +117,13 @@ namespace CineAdapt.Core {
         // Labelled raw backend readings for the diagnostics report. Names are backend-specific.
         IReadOnlyList<KeyValuePair<string, string>> Observations();
 
+        // Marked scenes (see SkipRanges): the backend never presents them. An empty list turns skipping off. May be called
+        // before Open so the first frame already respects them. Every Seek is clamped by the same rules.
+        Task SetSkipRanges(IReadOnlyList<SkipRange> ranges);
+        SkipReport Skip {
+            get;
+        }
+
         Task Seek(double seconds, bool absolute);
         Task TogglePause();
         Task SetPaused(bool paused);
@@ -121,7 +133,7 @@ namespace CineAdapt.Core {
 
         // Video window placement and gestures; the video lives in the helper, the UI only publishes geometry.
         void PlaceVideo(Rectangle screenBounds, bool visible, bool raiseToTop);
-        bool VideoAbove(IntPtr window);
+        IntPtr VideoWindow { get; }
         PlayerAction ConsumeUiAction();
         double ConsumeSeekDelta();
     }

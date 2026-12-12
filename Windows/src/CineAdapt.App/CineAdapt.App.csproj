@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The player: WPF library and transport, WinForms video host. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>CineAdapt</AssemblyName>
+    <RootNamespace>CineAdapt.Windows</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The XAML files are loaded at run time from embedded resources, not compiled as pages. -->
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <Version>0.1.0</Version>
+    <!-- Development runs use the project-local runtime beside the exe (WindowsBuild\dotnet). -->
+    <UseAppHost>true</UseAppHost>
+    <AppHostDotNetSearch>AppRelative</AppHostDotNetSearch>
+    <AppHostRelativeDotNet>dotnet</AppHostRelativeDotNet>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Library.xaml;Styles.xaml;Transport.xaml" LogicalName="CineAdapt.%(Filename)%(Extension)" />
+    <ProjectReference Include="..\CineAdapt.Core\CineAdapt.Core.csproj" />
+    <ProjectReference Include="..\CineAdapt.Devices\CineAdapt.Devices.csproj" />
+    <ProjectReference Include="..\CineAdapt.Sandbox\CineAdapt.Sandbox.csproj" />
+    <ProjectReference Include="..\CineAdapt.Playback\CineAdapt.Playback.csproj" />
+    <Using Include="CineAdapt.Core" />
+  </ItemGroup>
+</Project>

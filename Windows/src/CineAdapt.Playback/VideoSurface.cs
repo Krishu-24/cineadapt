@@ -15,12 +15,12 @@ namespace CineAdapt.Windows {
     // Instead the helper keeps an independent borderless, non-activating popup, and a
     // dedicated worker thread applies every cross-process window call. The UI thread
     // only publishes the wanted rectangle, so a hung renderer cannot freeze it.
-    // The transport overlay is topmost while shown, so it stays above this window.
+    // The broker frame and its owned transport stay above the renderer.
     internal sealed class VideoSurface : IDisposable {
         readonly object gate = new object();
         readonly AutoResetEvent signal = new AutoResetEvent(false);
         readonly ManualResetEventSlim attached = new ManualResetEventSlim(false);
-        readonly int process; readonly IntPtr host;
+        readonly int process; readonly IntPtr host, frame;
         IntPtr window; Rectangle desired; bool visible = true, dirty, raise, disposed; Exception failure;
         internal IntPtr Handle {
             get {
@@ -31,6 +31,7 @@ namespace CineAdapt.Windows {
         VideoSurface(int process, IntPtr host) {
             this.process = process;
             this.host = host;
+            frame = GetAncestor(host, 2); // GA_ROOT
         }
 
         internal static VideoSurface Attach(int process, IntPtr host) {
@@ -58,19 +59,8 @@ namespace CineAdapt.Windows {
             return new Rectangle(origin.X, origin.Y, client.Right, client.Bottom);
         }
 
-        // True when the video sits above `other` in the top-level z-order. Reads only.
-        internal bool IsAbove(IntPtr other) {
-            IntPtr current = window;
-            for (int i = 0; i < 512 && current != IntPtr.Zero; i++) {
-                current = GetWindow(current, 2); // GW_HWNDNEXT: the window directly beneath
-                if (current == other)
-                    return true;
-            }
-            return false;
-        }
-
         // UI thread: publish the wanted placement. Never touches the helper's window.
-        // raise: bring the video to the top of the normal z-order (the player was activated).
+        // On activation, place the renderer immediately underneath the player frame.
         internal void Place(Rectangle screenBounds, bool show, bool raiseToTop) {
             lock (gate) {
                 if (disposed || (screenBounds == desired && show == visible && !raiseToTop))
@@ -86,8 +76,8 @@ namespace CineAdapt.Windows {
         void Run() {
             try {
                 IntPtr target = IntPtr.Zero;
-                var deadline = Environment.TickCount + 4000;
-                while (target == IntPtr.Zero && Environment.TickCount < deadline && !disposed) {
+                var deadline = System.Diagnostics.Stopwatch.StartNew();
+                while (target == IntPtr.Zero && deadline.ElapsedMilliseconds < 4000 && !disposed) {
                     EnumWindows(delegate (IntPtr candidate, IntPtr unused) {
                         uint pid;
                         GetWindowThreadProcessId(candidate, out pid);
@@ -143,22 +133,17 @@ namespace CineAdapt.Windows {
             }
             if (bounds.Width <= 0 || bounds.Height <= 0)
                 show = false;
-            // Z-order is changed synchronously from this worker: an asynchronous request would
-            // run inside the helper, and Windows refuses to lift one process's window above the
-            // active window of another with HWND_TOP. Topmost-then-not-topmost lands the video
-            // at the top of the normal band, directly above the player. A hung helper only
-            // blocks this worker, never the UI thread.
-            if (show && top) {
-                SetWindowPos(window, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
-                SetWindowPos(window, new IntPtr(-2), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+            // DWM composes the native frame above this video surface. Keep the renderer directly
+            // beneath that frame and its owned transport, in the ordinary desktop window band.
+            const uint noActivate = 0x0010, noZOrder = 0x0004, frameChanged = 0x0020, showWindow = 0x0040;
+            if (show) {
+                uint flags = noActivate | (!shown || force ? showWindow : 0) |
+                    (top || !shown || force ? 0 : noZOrder) | (force ? frameChanged : 0);
+                SetWindowPos(window, frame, bounds.X, bounds.Y, bounds.Width, bounds.Height, flags);
+            } else if (shown || force) {
+                ShowWindowAsync(window, 0);
             }
-            // Geometry is asynchronous: SWP_NOACTIVATE | SWP_NOZORDER | SWP_ASYNCWINDOWPOS | SWP_FRAMECHANGED.
-            if (show)
-                SetWindowPos(window, IntPtr.Zero, bounds.X, bounds.Y, bounds.Width, bounds.Height, 0x0010 | 0x0004 | 0x4000 | 0x0020);
-            if (show != shown || force) {
-                ShowWindowAsync(window, show ? 8 : 0);
-                shown = show;
-            }
+            shown = show;
         }
 
         public void Dispose() {
@@ -182,7 +167,7 @@ namespace CineAdapt.Windows {
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rect rect);
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
-        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint command);
+        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
         [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr window, int command);
     }
 }

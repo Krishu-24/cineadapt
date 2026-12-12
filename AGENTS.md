@@ -4,6 +4,10 @@
 
 Build CineAdapt as a secure, modular, local-first macOS cinema player. Fidelity and honest diagnostics matter more than feature count. Never claim a format or output mode merely because metadata was parsed.
 
+## Library interaction
+
+A movie's main-screen details appear on explicit selection by click, tap, or keyboard selection. Hover may highlight the row. It must leave the detail panel alone and must not start media inspection. Opening or filtering a collection leaves it unselected unless the user's existing selection is still visible.
+
 ## Playback defaults and fidelity
 
 See the [full project policy](outputs/CineAdapt-project-policy.pdf) for requirements covering fidelity, security, compatibility, diagnostics, and verification.

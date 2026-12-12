@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Size = System.Drawing.Size;
 using Rectangle = System.Drawing.Rectangle;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Forms = System.Windows.Forms;
 using System.Windows;
@@ -14,10 +13,11 @@ using System.Windows.Data;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Windows.Automation;
 
 namespace CineAdapt.Windows {
     internal sealed class PlayerWindow : Forms.Form {
-        readonly Movie movie; readonly bool preview; readonly Forms.Panel video = new Forms.Panel();
+        readonly Movie movie; readonly bool preview; readonly LoadingBackdrop backdrop = new LoadingBackdrop();
         readonly Forms.Timer timer = new Forms.Timer { Interval = 100 };
         IPlaybackBackend backend; TransportOverlay transport; bool busy, closing, fullScreen, routeBusy; int routeTicks, stableRoute; string pendingRoute, fallback;
         AudioSnapshot audio = new AudioSnapshot(); DisplaySnapshot display = new DisplaySnapshot();
@@ -28,6 +28,50 @@ namespace CineAdapt.Windows {
             get {
                 return movie.Path;
             }
+        }
+        internal Movie Movie {
+            get {
+                return movie;
+            }
+        }
+        // Marked scenes the backend must enforce for this movie right now (none while "Skip marked scenes" is off).
+        internal IReadOnlyList<SkipRange> ActiveSkip {
+            get {
+                return SkipStore.Shared.Active(movie.Path, movie.Bytes);
+            }
+        }
+        bool skipDirty; EventHandler skipChanged;
+        // Applies a change of the setting or of the ranges to the running backend; a restart in progress picks it up when done.
+        internal async Task ApplySkip() {
+            if (closing)
+                return;
+            if (backend == null || busy) {
+                skipDirty = true;
+                return;
+            }
+            skipDirty = false;
+            var current = backend;
+            try {
+                await current.SetSkipRanges(ActiveSkip);
+            } catch (Exception ex) { fallback = ex.Message; }
+        }
+        // Remote and keyboard media commands (WM_APPCOMMAND): fast forward / rewind use the same clamped seek as every other route.
+        protected override void WndProc(ref Forms.Message m) {
+            if (m.Msg == 0x0319 && backend != null) {
+                int command = (int)(((long)m.LParam >> 16) & 0x0FFF);
+                if (command == 49 || command == 50) {
+                    double delta = command == 49 ? 10 : -10;
+                    var ignored = Act(() => backend.Seek(delta, false));
+                    m.Result = (IntPtr)1;
+                    return;
+                }
+                if (command == 14) {
+                    var ignored = Act(() => backend.TogglePause());
+                    m.Result = (IntPtr)1;
+                    return;
+                }
+            }
+            base.WndProc(ref m);
         }
         internal IPlaybackBackend CurrentBackend {
             get {
@@ -64,18 +108,36 @@ namespace CineAdapt.Windows {
                 return preview;
             }
         }
-        internal bool HasPlaybackFocus {
-            get {
-                IntPtr current = GetAncestor(GetForegroundWindow(), 2);
-                for (int i = 0; i < 8 && current != IntPtr.Zero; i++, current = GetWindow(current, 4))
-                if (current == Handle)
-                    return true;
-                return false;
+        // Give loading, error and audio-only states an opaque client surface of their own.
+        // The title bar remains on the same native window throughout playback.
+        sealed class LoadingBackdrop : Forms.Panel {
+            protected override Forms.CreateParams CreateParams {
+                get {
+                    var parameters = base.CreateParams;
+                    parameters.ExStyle |= 0x00080000; // WS_EX_LAYERED
+                    return parameters;
+                }
+            }
+            [System.Runtime.InteropServices.DllImport("user32.dll")]
+            static extern bool SetLayeredWindowAttributes(IntPtr window, uint key, byte alpha, uint flags);
+            protected override void OnHandleCreated(EventArgs e) {
+                base.OnHandleCreated(e);
+                SetLayeredWindowAttributes(Handle, 0, 255, 2); // LWA_ALPHA
             }
         }
-        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
-        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint command);
+        protected override Forms.CreateParams CreateParams {
+            get {
+                var parameters = base.CreateParams;
+                // DWM composes the native caption separately. During playback the client
+                // needs no GDI backing bitmap: the isolated renderer supplies its picture.
+                parameters.ExStyle |= 0x00200000; // WS_EX_NOREDIRECTIONBITMAP
+                return parameters;
+            }
+        }
+        protected override void OnHandleCreated(EventArgs e) {
+            base.OnHandleCreated(e);
+            Cinema.DarkTitle(Handle);
+        }
         internal PlayerWindow(Movie movie, bool preview) {
             this.movie = movie;
             this.preview = preview;
@@ -85,11 +147,25 @@ namespace CineAdapt.Windows {
             MinimumSize = new Size(480, 320);
             StartPosition = Forms.FormStartPosition.CenterScreen;
             KeyPreview = true;
-            video.Dock = Forms.DockStyle.Fill;
-            video.BackColor = System.Drawing.Color.Black;
-            Controls.Add(video);
-            Shown += async delegate { Cinema.DarkTitle(Handle); notifications = new DeviceNotifications(delegate { devicesDirty = true; }); transport = new TransportOverlay(this); transport.Open(); await Restart(true); timer.Start(); };
-            timer.Tick += async delegate { if (closing) return; if (backend != null) { SyncVideo(); var action = backend.ConsumeUiAction(); if (action == PlayerAction.EnterFullscreen || (action == PlayerAction.ExitFullscreen && fullScreen)) ToggleFullscreen(); double delta = backend.ConsumeSeekDelta(); if (delta != 0) await Act(() => backend.Seek(delta, false)); } if (transport != null) transport.Update(); bool settling = stableRoute > 0 || stableDisplay > 0; int audit = notifications != null && notifications.Available && !settling ? 300 : 30; if ((devicesDirty && DateTime.UtcNow - lastDevices > TimeSpan.FromSeconds(1)) || ++routeTicks >= audit) { routeTicks = 0; devicesDirty = false; lastDevices = DateTime.UtcNow; await RefreshRoute(); } };
+            backdrop.Dock = Forms.DockStyle.Fill;
+            backdrop.BackColor = System.Drawing.Color.Black;
+            Controls.Add(backdrop);
+            backdrop.DoubleClick += delegate { ToggleFullscreen(); };
+            DoubleClick += delegate { ToggleFullscreen(); };
+            Shown += async delegate {
+                transport = new TransportOverlay(this);
+                transport.Open();
+                timer.Start();
+                await Restart(true);
+            };
+            Shown += async delegate {
+                notifications = await DeviceNotifications.OpenAsync(() => devicesDirty = true, () => closing);
+            };
+            Shown += delegate {
+                skipChanged = delegate { if (!closing && IsHandleCreated) BeginInvoke(new Action(async () => await ApplySkip())); };
+                SkipStore.Shared.Changed += skipChanged;
+            };
+            timer.Tick += async delegate { if (closing) return; if (backend != null) { var action = backend.ConsumeUiAction(); if (action == PlayerAction.EnterFullscreen || (action == PlayerAction.ExitFullscreen && fullScreen)) ToggleFullscreen(); double delta = backend.ConsumeSeekDelta(); if (delta != 0) await Act(() => backend.Seek(delta, false)); } if (transport != null) transport.Update(); bool settling = stableRoute > 0 || stableDisplay > 0; int audit = notifications != null && notifications.Available && !settling ? 300 : 30; if ((devicesDirty && DateTime.UtcNow - lastDevices > TimeSpan.FromSeconds(1)) || ++routeTicks >= audit) { routeTicks = 0; devicesDirty = false; lastDevices = DateTime.UtcNow; await RefreshRoute(); } };
             Move += delegate {
                 devicesDirty = true;
                 SyncVideo();
@@ -114,7 +190,7 @@ namespace CineAdapt.Windows {
                 }
                 if (backend == null)
                     return;
-                if (e.KeyCode == Forms.Keys.Space) {
+                if (e.KeyCode == Forms.Keys.Space || e.KeyCode == Forms.Keys.MediaPlayPause) {
                     e.SuppressKeyPress = true;
                     await Act(() => backend.TogglePause());
                 } else if (e.KeyCode == Forms.Keys.Left || e.KeyCode == Forms.Keys.Right) {
@@ -136,6 +212,8 @@ namespace CineAdapt.Windows {
             };
             FormClosing += delegate {
                 closing = true;
+                if (skipChanged != null)
+                    SkipStore.Shared.Changed -= skipChanged;
                 timer.Stop();
                 timer.Dispose();
                 if (notifications != null)
@@ -147,15 +225,14 @@ namespace CineAdapt.Windows {
             };
         }
         // Publishes the video area's screen rectangle to the isolated renderer's window.
-        // While the player has focus the renderer must stay above it; any activation, owned-window change or
-        // shell action can reorder the two, so the order is re-checked on every tick.
         internal void SyncVideo(bool raise = false) {
-            var current = backend;
-            if (current == null || closing || IsDisposed)
+            if (closing || IsDisposed || !IsHandleCreated)
                 return;
-            if (!raise && HasPlaybackFocus && !current.VideoAbove(Handle))
-                raise = true;
-            current.PlaceVideo(video.RectangleToScreen(video.ClientRectangle), WindowState != Forms.FormWindowState.Minimized && Visible, raise);
+            var viewport = RectangleToScreen(ClientRectangle);
+            bool visible = Visible && WindowState != Forms.FormWindowState.Minimized;
+            bool hasVideo = backend != null && backend.VideoWindow != IntPtr.Zero;
+            backdrop.Visible = !hasVideo;
+            backend?.PlaceVideo(viewport, visible, raise);
         }
         internal async Task Act(Func<Task> action) {
             try {
@@ -174,22 +251,31 @@ namespace CineAdapt.Windows {
                 backend.Dispose();
             var next = Backends.Create();
             backend = next;
+            SyncVideo();
             try {
-                audio = await Task.Run(() => AudioProfiler.Read());
-                display = DisplayProfiler.Read(Forms.Screen.FromControl(this).DeviceName);
+                string device = Forms.Screen.FromControl(this).DeviceName;
+                var audioRead = Task.Run(() => AudioProfiler.Read());
+                var displayRead = Task.Run(() => DisplayProfiler.Read(device));
+                await Task.WhenAll(audioRead, displayRead);
+                audio = await audioRead;
+                display = await displayRead;
                 if (closing)
                     return;
                 var plan = Optimizer.Decide(Picture, Sound, audio, display);
                 bool retry = false;
+                // Marked scenes are handed over before opening, so a restart (picture, sound or route change) never shows one.
+                skipDirty = false;
+                await next.SetSkipRanges(ActiveSkip);
                 try {
-                    await next.Open(movie.Path, plan, video.Handle, false, false, position, preview ? 30 : 0);
+                    await next.Open(movie.Path, plan, Handle, false, false, position, preview ? 30 : 0);
                 } catch { if (plan.BitstreamCodecs.Length == 0 || closing) throw; retry = true; }
                 if (retry) {
                     next.Dispose();
                     next = Backends.Create();
                     backend = next;
                     fallback = "Encoded output rejected playback. Using channel PCM; objects are omitted.";
-                    await next.Open(movie.Path, Optimizer.Decide(Picture, SoundMode.Pcm, audio, display), video.Handle, false, false, position, preview ? 30 : 0);
+                    await next.SetSkipRanges(ActiveSkip);
+                    await next.Open(movie.Path, Optimizer.Decide(Picture, SoundMode.Pcm, audio, display), Handle, false, false, position, preview ? 30 : 0);
                 }
                 if (closing)
                     return;
@@ -203,7 +289,9 @@ namespace CineAdapt.Windows {
                 await next.SetPaused(paused);
                 if (Sound == SoundMode.Bitstream && plan.BitstreamCodecs.Length == 0)
                     fallback = plan.Reason;
-            } catch (Exception ex) { fallback = "CineAdapt couldn’t open the selected movie. " + ex.Message; next.Dispose(); backend = null; } finally { busy = false; }
+            } catch (Exception ex) { fallback = "CineAdapt couldn’t open the selected movie. " + ex.Message; next.Dispose(); backend = null; SyncVideo(); } finally { busy = false; }
+            if (skipDirty && !closing)
+                await ApplySkip();
         }
         async Task RefreshRoute() {
             if (routeBusy || busy || closing)
@@ -213,7 +301,9 @@ namespace CineAdapt.Windows {
                 var fresh = await Task.Run(() => AudioProfiler.Read());
                 if (closing)
                     return;
-                var nextDisplay = DisplayProfiler.Read(Forms.Screen.FromControl(this).DeviceName);
+                string device = Forms.Screen.FromControl(this).DeviceName;
+                var nextDisplay = await Task.Run(() => DisplayProfiler.Read(device));
+                if (closing) return;
                 string nextSignature = nextDisplay.Name + "/" + nextDisplay.Hdr + "/" + nextDisplay.Bits;
                 bool displayChanged = nextDisplay.Error == null && (display.Name != nextDisplay.Name || display.Hdr != nextDisplay.Hdr || display.Bits != nextDisplay.Bits);
                 if (displayChanged) {
@@ -278,7 +368,8 @@ namespace CineAdapt.Windows {
     internal sealed class TransportOverlay : Window {
         readonly PlayerWindow player; readonly System.Windows.Controls.Border root; readonly Slider seek; readonly TextBlock status, elapsed, duration, diagnostic;
         readonly Button toggle; readonly Popup advanced, seekPreview; readonly ComboBox picture, sound, audio, subtitles, chapters;
-        readonly System.Windows.Controls.Border statusChip; readonly TextBlock seekPreviewText; readonly StackPanel badgeHost; string badgeSignature, panelBadgeSignature, shownToggle, shownFull;
+        readonly System.Windows.Controls.Border statusChip; readonly TextBlock seekPreviewText; readonly StackPanel badgeHost; string badgeInputs, badgeSignature, panelBadgeSignature, shownToggle, shownFull;
+        readonly Canvas skipMarks; readonly Button skipIndicator; readonly CheckBox skipMarked; string skipSignature, skipNotice; int shownJumps; DateTime skipNoticeUntil; bool editing;
         bool updating, dragging, keepVisible; DateTime motion = DateTime.UtcNow, lastAdvanced = DateTime.MinValue; System.Drawing.Point pointer = Forms.Cursor.Position; string trackSignature, chapterSignature;
         internal TransportOverlay(PlayerWindow player) {
             this.player = player;
@@ -307,6 +398,19 @@ namespace CineAdapt.Windows {
             badgeHost = Find<StackPanel>("BadgeHost");
             advanced = Find<Popup>("Advanced");
             advanced.PlacementTarget = root;
+            skipMarks = Find<Canvas>("SkipMarks");
+            skipIndicator = Find<Button>("SkipIndicator");
+            skipMarked = Find<CheckBox>("SkipMarked");
+            // The bar shows whether skipping is on; clicking it (or OK on a remote) switches it for every movie.
+            skipIndicator.Click += delegate { SkipStore.Shared.Enabled = !SkipStore.Shared.Enabled; };
+            skipMarked.Click += delegate { SkipStore.Shared.Enabled = skipMarked.IsChecked == true; };
+            Find<Button>("EditMarked").Click += delegate {
+                advanced.IsOpen = false;
+                editing = true;
+                try {
+                    MarkedScenesEditor.Show(this, player.Movie, player.CurrentBackend == null ? 0 : player.CurrentBackend.Duration ?? 0);
+                } finally { editing = false; motion = DateTime.UtcNow; }
+            };
             Find<Button>("Back").Content = SkipIcon("back");
             Find<Button>("Forward").Content = SkipIcon("forward");
             Find<Button>("Fullscreen").Content = Cinema.Icon("full", 20, Brushes.White);
@@ -335,7 +439,9 @@ namespace CineAdapt.Windows {
             seek.MouseMove += delegate (object sender, System.Windows.Input.MouseEventArgs e) {
                 double x = e.GetPosition(seek).X, usable = Math.Max(1, seek.ActualWidth - 24);
                 double ratio = Math.Max(0, Math.Min(1, (x - 12) / usable));
-                seekPreviewText.Text = Clock(ratio * seek.Maximum);
+                double hovered = ratio * seek.Maximum;
+                bool marked = SkipStore.Shared.Enabled && SkipRanges.Containing(SkipRanges.Merge(SkipStore.Shared.Ranges(player.Movie.Path, player.Movie.Bytes)), hovered) >= 0;
+                seekPreviewText.Text = Clock(hovered) + (marked ? " · marked, skipped" : "");
                 seekPreview.PlacementTarget = seek;
                 seekPreview.HorizontalOffset = x - 32;
                 seekPreview.VerticalOffset = -44;
@@ -371,7 +477,7 @@ namespace CineAdapt.Windows {
             sound.Items.Add("Channel PCM");
             sound.Items.Add("Bitstream when supported");
             sound.SelectedIndex = 0;
-            picture.SelectionChanged += async delegate { if (updating) return; player.Picture = (PictureMode)((TrackChoice)picture.SelectedItem).Id; await player.Restart(false); };
+            picture.SelectionChanged += async delegate { if (updating || !(picture.SelectedItem is TrackChoice choice)) return; player.Picture = (PictureMode)choice.Id; await player.Restart(false); };
             sound.SelectionChanged += async delegate { if (updating) return; player.Sound = (SoundMode)sound.SelectedIndex; await player.Restart(false); };
             audio.SelectionChanged += async delegate { var item = audio.SelectedItem as TrackChoice; if (!updating && item != null && player.CurrentBackend != null) await player.Act(() => player.CurrentBackend.SelectAudio((int)item.Id)); };
             subtitles.SelectionChanged += async delegate { var item = subtitles.SelectedItem as TrackChoice; if (!updating && item != null && player.CurrentBackend != null) await player.Act(() => player.CurrentBackend.SelectSubtitle(item.Id is int ? (int?)(int)item.Id : null)); };
@@ -410,8 +516,10 @@ namespace CineAdapt.Windows {
             grid.Children.Add(label);
             return grid;
         }
+        internal IntPtr WindowHandle => new WindowInteropHelper(this).Handle;
         internal void Open() {
             new WindowInteropHelper(this).Owner = player.Handle;
+            SizeChanged += delegate { Arrange(); };
             Show();
             Arrange();
         }
@@ -436,7 +544,6 @@ namespace CineAdapt.Windows {
             var top = transform.Transform(new System.Windows.Point(origin.X, origin.Y));
             var size = transform.Transform(new System.Windows.Point(player.ClientSize.Width, player.ClientSize.Height));
             Width = Math.Max(320, size.X);
-            UpdateLayout(); // the height depends on the width and on what is currently shown; read it after layout, not before
             Left = top.X;
             Top = top.Y + size.Y - ActualHeight;
             advanced.HorizontalOffset = Math.Max(0, root.ActualWidth - 380 - 32);
@@ -460,21 +567,21 @@ namespace CineAdapt.Windows {
                 motion = DateTime.UtcNow;
             pointer = position;
             bool paused = backend == null || backend.Paused || backend.EndReached;
-            bool visible = !player.Fullscreen || IsMouseOver || advanced.IsOpen || dragging || keepVisible || paused || player.Busy || DateTime.UtcNow - motion < TimeSpan.FromSeconds(3);
-            if (!player.HasPlaybackFocus) {
+            // While the marked-scene editor is open the transport (its owner) must stay shown, or the dialog would hide with it.
+            bool visible = !player.Fullscreen || IsMouseOver || advanced.IsOpen || dragging || keepVisible || editing || paused || player.Busy || DateTime.UtcNow - motion < TimeSpan.FromSeconds(3);
+            // The owned transport follows the frame in desktop z-order. A transient
+            // focus transfer to a menu, tooltip or another app must not dismiss it.
+            if (player.WindowState == Forms.FormWindowState.Minimized) {
                 advanced.IsOpen = false;
                 visible = false;
             }
-            if (player.WindowState == Forms.FormWindowState.Minimized)
-                visible = false;
-            if (visible && !IsVisible)
+            if (visible && !IsVisible) {
                 Show();
+                Arrange();
+            }
             else if (!visible && IsVisible)
                 Hide();
-            if (Topmost != visible)
-                Topmost = visible;
-            if (visible)
-                Arrange();
+
             updating = true;
             try {
                 double total = backend == null ? 0 : (backend.Duration ?? 0), current = backend == null ? 0 : (backend.Position ?? 0);
@@ -497,6 +604,7 @@ namespace CineAdapt.Windows {
                 string fullIcon = player.Fullscreen ? "exit-full" : "full";
                 if (fullIcon != shownFull) { shownFull = fullIcon; Find<Button>("Fullscreen").Content = Cinema.Icon(fullIcon, 20, Brushes.White); }
                 string text = player.Busy ? "Opening movie…" : backend == null ? player.Fallback ?? "Playback unavailable" : backend.Failure ?? player.Fallback;
+                text = UpdateSkip(backend, total) ?? text;
                 if (backend != null && backend.EndReached)
                     text = "End of available media";
                 if (incomplete)
@@ -542,6 +650,51 @@ namespace CineAdapt.Windows {
                 }
             } finally { updating = false; }
         }
+        // Marked scenes: the bar pill, the panel row, the timeline marks, and a short notice after each skip. Returns a status
+        // line to show instead of the usual one (a skip just happened, or skipping failed), or null.
+        string UpdateSkip(IPlaybackBackend backend, double total) {
+            var store = SkipStore.Shared;
+            var saved = SkipRanges.Clip(store.Ranges(player.Movie.Path, player.Movie.Bytes), total);
+            bool on = store.Enabled;
+            skipIndicator.Visibility = saved.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            skipMarked.IsChecked = on;
+            Find<TextBlock>("SkipSummary").Text = MarkedScenes.Status(player.Movie);
+            string signature = on + "/" + total.ToString("0.000") + "/" + skipMarks.ActualWidth.ToString("0") + "/" + String.Join(";", saved.Select(r => r.ToString()));
+            if (signature != skipSignature) {
+                skipSignature = signature;
+                var pill = Find<System.Windows.Controls.Border>("SkipPill");
+                var label = Find<TextBlock>("SkipPillText");
+                label.Text = on ? "Skipping " + saved.Count + (saved.Count == 1 ? " scene" : " scenes") : "Skip off";
+                label.Foreground = on ? Cinema.Gold : Cinema.Muted;
+                pill.Background = on ? Cinema.Color("#26F7E0C2") : Brushes.Transparent;
+                pill.BorderBrush = on ? Cinema.Color("#80F7E0C2") : Cinema.Color("#40FFFFFF");
+                skipIndicator.ToolTip = on ? "Skip marked scenes is on: " + SkipRanges.Summary(saved) + " are skipped. Select to turn it off for every movie." : "Skip marked scenes is off: the marked scenes play. Select to turn it on.";
+                AutomationProperties.SetName(skipIndicator, on ? "Skip marked scenes: on" : "Skip marked scenes: off");
+                skipMarks.Children.Clear();
+                // The slider's track runs 12 px in from each side (the thumb's half width).
+                double width = Math.Max(0, skipMarks.ActualWidth - 24);
+                if (total > 0 && width > 0)
+                    foreach (var range in saved) {
+                        double left = 12 + range.Start / total * width, right = 12 + Math.Min(total, range.End) / total * width;
+                        var mark = new System.Windows.Shapes.Rectangle { Width = Math.Max(2, right - left), Height = 4, RadiusX = 2, RadiusY = 2, Fill = on ? Cinema.Color("#E6FF7075") : Cinema.Color("#59FFFFFF") };
+                        Canvas.SetLeft(mark, left);
+                        skipMarks.Children.Add(mark);
+                    }
+            }
+            if (backend == null)
+                return null;
+            var report = backend.Skip;
+            if (report.Fault != null)
+                return report.Fault;
+            if (report.Jumps != shownJumps) {
+                shownJumps = report.Jumps;
+                if (report.Last.HasValue) {
+                    skipNotice = "Skipped marked scene " + Clock(report.Last.Value.Start) + " – " + Clock(report.Last.Value.End);
+                    skipNoticeUntil = DateTime.UtcNow.AddSeconds(4);
+                }
+            }
+            return DateTime.UtcNow < skipNoticeUntil && !player.Busy ? skipNotice : null;
+        }
         static void Fill(StackPanel host, string[] keys, double height) {
             host.Children.Clear();
             foreach (string key in keys.Take(4)) {
@@ -552,7 +705,7 @@ namespace CineAdapt.Windows {
         }
         // Formats of the file being played, shown in the bar: picture on the left, a divider, then the selected audio track.
         void UpdateBarBadges(IPlaybackBackend backend) {
-            if (backend == null) { if (badgeSignature != "") { badgeSignature = ""; badgeHost.Children.Clear(); } return; }
+            if (backend == null) { if (badgeSignature != "") { badgeInputs = null; badgeSignature = ""; badgeHost.Children.Clear(); } return; }
             var tracks = backend.Tracks;
             MediaTrack video = tracks.FirstOrDefault(t => t.Kind == TrackKind.Video), sound = tracks.FirstOrDefault(t => t.Kind == TrackKind.Audio && t.Id == backend.AudioTrackId);
             if (sound == null) { var audioTracks = tracks.Where(t => t.Kind == TrackKind.Audio).ToArray(); if (audioTracks.Length == 1) sound = audioTracks[0]; }
@@ -560,6 +713,9 @@ namespace CineAdapt.Windows {
             string[] pictureKeys = FormatBadges.Picture(video, parameters == null ? null : parameters.Gamma), soundKeys = sound == null ? new string[0] : FormatBadges.Audio(sound);
             // Room on the left of the centred transport cluster (padding 64 + cluster 172); drop picture badges first, then audio, until they fit.
             double room = Math.Max(0, (ActualWidth - 64 - 172) / 2 - 12);
+            string inputs = String.Join("|", pictureKeys) + "/" + String.Join("|", soundKeys) + "/" + room;
+            if (inputs == badgeInputs) return;
+            badgeInputs = inputs;
             var picture = pictureKeys.Take(3).ToList(); var audioKeys = soundKeys.Take(2).ToList();
             Func<double> used = delegate {
                 double total = 0;

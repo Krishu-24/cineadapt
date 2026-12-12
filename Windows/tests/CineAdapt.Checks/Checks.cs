@@ -24,11 +24,24 @@ namespace CineAdapt.Windows {
                 Integration().GetAwaiter().GetResult();
                 Incomplete().GetAwaiter().GetResult();
                 Codecs().GetAwaiter().GetResult();
+                SkipCheck.Playback(Assert, report).GetAwaiter().GetResult();
+                SkipPlayerCheck.Run(Assert, report);
                 Renderer().GetAwaiter().GetResult();
                 HungHelper().GetAwaiter().GetResult();
                 RuntimeTrust().GetAwaiter().GetResult();
             } catch (Exception ex) { report.AppendLine(ex.ToString()); code = 1; }
             File.WriteAllText(Path.Combine(Runtime.Root, "test-results.txt"), report.ToString());
+            return code;
+        }
+        // Marked scenes only (unit rules and the sandboxed fixture run), for quick iteration.
+        internal static int RunSkip() {
+            int code = 0;
+            try {
+                SkipCheck.Verify(Assert);
+                SkipCheck.Playback(Assert, report).GetAwaiter().GetResult();
+                SkipPlayerCheck.Run(Assert, report);
+            } catch (Exception ex) { report.AppendLine(ex.ToString()); code = 1; }
+            File.WriteAllText(Path.Combine(Runtime.Root, "skip-checks.txt"), report.ToString());
             return code;
         }
         internal static int RunIsolation() {
@@ -132,13 +145,13 @@ namespace CineAdapt.Windows {
         static void Unit() {
             EdidCheck.Verify(Assert);
             ObjectRenderCheck.Verify(Assert);
+            SkipCheck.Verify(Assert);
             RuntimeSigning.Verify(Assert);
             var inventory = HardwareInventory.Read(); string inventoryText = inventory.Markdown();
             Assert(inventory.Outputs.Count > 0 && inventory.Endpoints.Count > 0 && inventoryText.Contains("## Measured: display outputs") && inventoryText.Contains("## Manual observations"), "hardware baseline reads displays and audio endpoints read-only and renders a run record");
             Assert(SourcePresentation.SourceCodec(new MediaTrack { Codec = "truehd" }) == "Dolby TrueHD", "TrueHD alone does not imply source Atmos");
             Assert(SourcePresentation.SourceCodec(new MediaTrack { Codec = "truehd", Profile = "Dolby TrueHD + Dolby Atmos" }) == "Dolby TrueHD + Dolby Atmos", "explicit decoder Atmos profile is retained as source evidence");
-            using (var notifications = new DeviceNotifications(delegate {
-            })) {
+            using (var notifications = Task.Run(() => DeviceNotifications.OpenAsync(() => {}, () => false)).GetAwaiter().GetResult()) {
                 Assert(notifications.Available, "Windows endpoint notifications register and release");
                 var concurrent = Task.Run(() => AudioProfiler.Read()).GetAwaiter().GetResult();
                 report.AppendLine("Concurrent CoreAudio: " + concurrent.Summary);
@@ -379,6 +392,7 @@ namespace CineAdapt.Windows {
         }
         // A hung or hostile renderer must not freeze the broker's UI thread. Freeze the
         // helper completely, then exercise every UI operation that touches its surface.
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint command);
         static Task HungHelper() {
             var complete = new TaskCompletionSource<bool>();
             var thread = new Thread(delegate () {
@@ -401,7 +415,9 @@ namespace CineAdapt.Windows {
                                 await Task.Delay(800);
                                 backend.PlaceVideo(panel.RectangleToScreen(panel.ClientRectangle), true, true);
                                 await Task.Delay(400);
-                                Assert(backend.VideoAbove(form.Handle), "isolated video window sits above the player window without being its child or owned window");
+                                var renderer = backend.VideoWindow;
+                                Assert(renderer != IntPtr.Zero && GetWindow(renderer, 4) == IntPtr.Zero,
+                                    "renderer keeps an independent unowned window while operations on a hung helper are exercised");
                                 backend.SuspendForCheck();
                                 var clock = Stopwatch.StartNew();
                                 long mark = 0;

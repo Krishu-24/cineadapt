@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using System.Threading.Tasks;
 
 namespace CineAdapt.Windows {
     // Callbacks only invalidate immutable snapshots. They never run playback or
@@ -11,14 +12,22 @@ namespace CineAdapt.Windows {
         internal bool Available {
             get; private set;
         }
-        internal DeviceNotifications(Action changed) {
+        DeviceNotifications(Action changed) {
             this.changed = changed;
-            try {
-                enumerator = AudioProfiler.CreateEnumerator();
-                Available = AudioProfiler.Register(enumerator, this) == 0;
-            } catch { Available = false; }
             SystemEvents.DisplaySettingsChanged += DisplayChanged;
             SystemEvents.PowerModeChanged += PowerChanged;
+        }
+        internal static async Task<DeviceNotifications> OpenAsync(Action changed, Func<bool> closed) {
+            var notifications = new DeviceNotifications(changed);
+            await Task.Run(() => {
+                try {
+                    notifications.enumerator = AudioProfiler.CreateEnumerator();
+                    notifications.Available = AudioProfiler.Register(notifications.enumerator, notifications) == 0;
+                } catch { notifications.Available = false; }
+            });
+            if (!closed()) return notifications;
+            notifications.Dispose();
+            return null;
         }
         void Signal() {
             if (!disposed)

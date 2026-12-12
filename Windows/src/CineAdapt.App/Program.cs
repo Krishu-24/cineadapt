@@ -32,6 +32,11 @@ namespace CineAdapt.Windows {
                 library.ContentRendered += delegate {
                     library.ReviewMovie(args[1]);
                 };
+            // Development aid: show one movie's card (with its marked-scene controls) without starting playback.
+            if (args.Length == 2 && args[0] == "--review-card")
+                library.ContentRendered += delegate {
+                    library.ReviewCard(args[1]);
+                };
             if (args.Length == 1 && args[0] == "--review-library")
                 library.ContentRendered += delegate {
                     library.LoadSamples();

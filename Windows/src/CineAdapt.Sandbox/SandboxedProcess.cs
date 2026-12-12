@@ -108,7 +108,10 @@ namespace CineAdapt.Windows {
             } catch { stream.Dispose(); throw; }
         }
 
-        internal static SandboxedProcess Start(string executable, IList<string> arguments, FileStream media, IntPtr ipc, long memoryLimit, ObjectBuildPolicy build = null) {
+        // captureDirectory is for development checks only: the one project-local folder (<runtime>\skip-capture) where a check's
+        // helper may write the frames and audio it presented, so boundary behaviour can be verified from real output.
+        internal static readonly string CaptureRoot = Path.Combine(Runtime.Root, "skip-capture");
+        internal static SandboxedProcess Start(string executable, IList<string> arguments, FileStream media, IntPtr ipc, long memoryLimit, ObjectBuildPolicy build = null, string captureDirectory = null) {
             var result = new SandboxedProcess();
             IntPtr sid = IntPtr.Zero, attrs = IntPtr.Zero, caps = IntPtr.Zero, handles = IntPtr.Zero, env = IntPtr.Zero;
             IntPtr input = IntPtr.Zero, outputRead = IntPtr.Zero, outputWrite = IntPtr.Zero;
@@ -126,6 +129,11 @@ namespace CineAdapt.Windows {
                         throw new IOException("Cannot create playback AppContainer profile (HRESULT " + hr.ToString("x8") + ").");
                     Mark("Grant runtime read/execute");
                     GrantRuntime(Path.GetDirectoryName(executable), new SecurityIdentifier(sid));
+                }
+                if (captureDirectory != null) {
+                    if (!String.Equals(Path.GetFullPath(captureDirectory).TrimEnd(Path.DirectorySeparatorChar), CaptureRoot, StringComparison.OrdinalIgnoreCase) || !Directory.Exists(CaptureRoot))
+                        throw new IOException("Invalid check capture folder.");
+                    GrantDirectory(CaptureRoot, new SecurityIdentifier(sid), FileSystemRights.Modify);
                 }
                 if (build != null) {
                     if (!String.Equals(Path.GetFullPath(build.Root), Path.Combine(Runtime.Root, "objects"), StringComparison.OrdinalIgnoreCase))
@@ -289,7 +297,7 @@ namespace CineAdapt.Windows {
                     sid = new SecurityIdentifier(raw);
                 } finally { Native.FreeSid(raw); }
                 var directories = new List<string>();
-                foreach (string top in new[] { "runtime", "container-runtime", "probe-runtime", "object-runtime", "objects" }) {
+                foreach (string top in new[] { "runtime", "container-runtime", "probe-runtime", "object-runtime", "objects", "skip-capture" }) {
                     string path = Path.Combine(root, top);
                     if (!Directory.Exists(path))
                         continue;
@@ -330,7 +338,7 @@ namespace CineAdapt.Windows {
                 try {
                     sid = new SecurityIdentifier(raw);
                 } finally { Native.FreeSid(raw); }
-                foreach (string top in new[] { "runtime", "container-runtime", "probe-runtime", "object-runtime" }) {
+                foreach (string top in new[] { "runtime", "container-runtime", "probe-runtime", "object-runtime", "skip-capture" }) {
                     string path = Path.Combine(root, top);
                     if (!Directory.Exists(path))
                         continue;

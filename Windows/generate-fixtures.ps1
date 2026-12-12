@@ -31,4 +31,9 @@ $common = @('-hide_banner','-loglevel','error','-nostdin','-y','-f','lavfi','-i'
 if ($LASTEXITCODE -ne 0) { throw 'Codec fixture generation failed' }
 & $ffmpeg -hide_banner -loglevel error -nostdin -y -f lavfi -i 'testsrc2=size=640x360:rate=24000/1001' -f lavfi -i 'anullsrc=r=48000:cl=stereo' -t 8 -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -x265-params 'pools=2:frame-threads=2:log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400' -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc -c:a flac "$out\hdr10.mkv"
 if ($LASTEXITCODE -ne 0) { throw 'HDR10 fixture generation failed' }
-Write-Output 'Generated local silent SDR/audio/subtitle/chapter and HEVC Main 10 HDR10 fixtures.'
+# Marked-scene check: every frame and audio sample carries its own time. Video: frame n is a flat colour with R = (n mod 32) * 8 and
+# G = floor(n / 32) * 8 (lossless x264, 10-second GOP so seeks decode through marked frames). Audio (lossless FLAC): left = ms mod 30000
+# - 15000, right = 1000 per started 30 s. The check reads what the sandboxed player actually presented and maps it back to time.
+& $ffmpeg -hide_banner -loglevel error -nostdin -y -f lavfi -i "color=c=black:s=64x36:r=24:d=40,format=gbrp,geq=r='mod(N,32)*8':g='trunc(N/32)*8':b='128'" -f lavfi -i "aevalsrc='(mod(floor(t*1000),30000)-15000)/32768|(floor(t*1000/30000)*1000)/32768':s=48000:d=40" -c:v libx264 -qp 0 -pix_fmt yuv444p -g 240 -keyint_min 240 -sc_threshold 0 -preset ultrafast -c:a flac -t 40 "$out\skip-timecode.mkv"
+if ($LASTEXITCODE -ne 0) { throw 'Marked-scene fixture generation failed' }
+Write-Output 'Generated local silent SDR/audio/subtitle/chapter, HEVC Main 10 HDR10 and timecoded marked-scene fixtures.'

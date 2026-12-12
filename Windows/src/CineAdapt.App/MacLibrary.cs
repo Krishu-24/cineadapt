@@ -177,16 +177,13 @@ namespace CineAdapt.Windows {
     }
     internal sealed class MacLibraryWindow : Window {
         Grid root; ListBox list; TextBox search; StackPanel details; TextBlock count, notice; List<LibraryEntry> entries = new List<LibraryEntry>();
-        Movie selected, hovered, pinned, displayed; string folder; bool demo, closed, refreshing; int version;
+        Movie displayed; bool refiltering; string folder; bool demo, closed, refreshing; int version;
         IPlaybackBackend inspector; SourcePresentation source; PlayerWindow player;
         AudioSnapshot audio = new AudioSnapshot(); DisplaySnapshot display = new DisplaySnapshot(); DeviceNotifications notifications; volatile bool devicesDirty = true; DateTime lastDevices = DateTime.MinValue;
-        DispatcherTimer hoverTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) }, deviceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        readonly DispatcherTimer deviceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         TextBlock pictureSource, pictureInfo, pictureProcessing, pictureProcessingInfo, pictureDevice, pictureDeviceInfo, soundSource, soundInfo, soundProcessing, soundProcessingInfo, soundDevice, soundDeviceInfo, pathCaption, inspectionNotice;
-        Button play, pin; Expander formatLookup, sourceDisclosure; string formatSignature; StackPanel heroBadges; readonly Dictionary<TextBlock, StackPanel> nodeBadges = new Dictionary<TextBlock, StackPanel>(); Movie target {
-            get {
-                return pinned ?? hovered ?? selected;
-            }
-        }
+        CheckBox skipToggle; TextBlock skipStatus; Movie skipMovie;
+        Button play; Expander formatLookup, sourceDisclosure; string formatSignature; StackPanel heroBadges; readonly Dictionary<TextBlock, StackPanel> nodeBadges = new Dictionary<TextBlock, StackPanel>();
         internal MacLibraryWindow() {
             Title = "CineAdapt";
             Width = 1080;
@@ -251,44 +248,28 @@ namespace CineAdapt.Windows {
                 drop.Drop += async delegate (object sender, DragEventArgs e) { drop.Background = Cinema.Color("#0FFFFFFF"); var paths = e.Data.GetData(DataFormats.FileDrop) as string[]; if (paths == null || paths.Length != 1 || !Directory.Exists(paths[0])) { SetNotice("Drop the folder containing the MKVs."); return; } await LoadFolder(paths[0], true); };
             }
             search.TextChanged += delegate {
-                hovered = null;
                 Find<TextBlock>("SearchHint").Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
                 Refilter();
             };
-            list.SelectionChanged += delegate {
-                var row = list.SelectedItem as LibraryEntry;
-                selected = row == null ? null : row.Movie;
-                hovered = null;
-                ScheduleInspection();
+            list.SelectionChanged += async delegate {
+                if (!closed && !refiltering) await InspectSelection();
             };
-            list.MouseMove += delegate (object sender, MouseEventArgs e) {
-                var row = ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) as ListBoxItem;
-                var entry = row == null ? null : row.DataContext as LibraryEntry;
-                Movie next = entry == null ? null : entry.Movie;
-                if (hovered != next) {
-                    hovered = next;
-                    ScheduleInspection();
-                }
+            list.MouseDoubleClick += delegate (object sender, MouseButtonEventArgs e) {
+                if (ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) is ListBoxItem row &&
+                    row.DataContext is LibraryEntry entry) Start(entry.Movie, false);
             };
-            list.MouseLeave += delegate {
-                hovered = null;
-                ScheduleInspection();
-            };
-            list.MouseDoubleClick += delegate {
-                Start(false);
-            };
-            hoverTimer.Tick += async delegate { hoverTimer.Stop(); await Inspect(); };
-            deviceTimer.Tick += async delegate { if (refreshing || closed) return; RefreshPath(); bool expired = DateTime.UtcNow - lastDevices > TimeSpan.FromSeconds(notifications != null && notifications.Available ? 30 : 5); if (!devicesDirty && !expired) return; refreshing = true; devicesDirty = false; lastDevices = DateTime.UtcNow; try { string device = Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle).DeviceName; audio = await Task.Run(() => AudioProfiler.Read()); display = await Task.Run(() => DisplayProfiler.Read(device)); RefreshPath(); } finally { refreshing = false; } };
-            Loaded += delegate {
-                notifications = new DeviceNotifications(delegate {
-                    devicesDirty = true;
-                });
+            deviceTimer.Tick += async delegate { if (refreshing || closed) return; if (IsPlaying(displayed) || showingLive) RefreshPath(); bool expired = DateTime.UtcNow - lastDevices > TimeSpan.FromSeconds(notifications != null && notifications.Available ? 30 : 5); if (!devicesDirty && !expired) return; refreshing = true; devicesDirty = false; lastDevices = DateTime.UtcNow; try { string device = Forms.Screen.FromHandle(new WindowInteropHelper(this).Handle).DeviceName; audio = await Task.Run(() => AudioProfiler.Read()); display = await Task.Run(() => DisplayProfiler.Read(device)); RefreshPath(); } finally { refreshing = false; } };
+            // The setting and the ranges can also change from the player's panel.
+            EventHandler skipChanged = delegate { Dispatcher.BeginInvoke(new Action(RefreshSkip)); };
+            SkipStore.Shared.Changed += skipChanged;
+            Closed += delegate { SkipStore.Shared.Changed -= skipChanged; };
+            Loaded += async delegate {
                 deviceTimer.Start();
+                notifications = await DeviceNotifications.OpenAsync(() => devicesDirty = true, () => closed);
             };
             Closed += delegate {
                 closed = true;
                 version++;
-                hoverTimer.Stop();
                 deviceTimer.Stop();
                 if (notifications != null)
                     notifications.Dispose();
@@ -298,10 +279,6 @@ namespace CineAdapt.Windows {
                     player.Close();
             };
             PreviewKeyDown += delegate (object sender, KeyEventArgs e) {
-                if (e.Key == Key.Escape) {
-                    pinned = null;
-                    ScheduleInspection();
-                }
                 if (e.Key == Key.O && (Keyboard.Modifiers & ModifierKeys.Control) != 0) {
                     if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
                         OpenMovie();
@@ -320,11 +297,11 @@ namespace CineAdapt.Windows {
         }
         void Clear() {
             version++;
-            hoverTimer.Stop();
             if (inspector != null)
                 inspector.Dispose();
             entries.Clear();
-            selected = hovered = pinned = displayed = null;
+            displayed = null;
+            nodeBadges.Clear();
             folder = null;
             source = null;
             demo = false;
@@ -347,7 +324,7 @@ namespace CineAdapt.Windows {
             if (picker.ShowDialog() == Forms.DialogResult.OK)
                 await LoadFolder(picker.SelectedPath, false);
         }
-        async Task LoadFolder(string path, bool dropped) {
+        internal async Task LoadFolder(string path, bool dropped) {
             Clear();
             folder = path;
             ShowCollection(new DirectoryInfo(path).Name);
@@ -359,24 +336,31 @@ namespace CineAdapt.Windows {
                     return;
                 entries = movies.Select(m => new LibraryEntry { Movie = m }).ToList();
                 Refilter();
-                list.SelectedIndex = entries.Count > 0 ? 0 : -1;
                 SetNotice(dropped ? "Opened " + new DirectoryInfo(path).Name + " from Explorer." : entries.Count == 5000 ? "Showing the first 5,000 movies." : "");
             } catch { SetNotice("Could not read this folder. Choose it again to retry."); }
         }
         void Refilter() {
             var visible = entries.Where(x => x.Name.IndexOf(search.Text, StringComparison.CurrentCultureIgnoreCase) >= 0).ToList();
-            list.ItemsSource = visible;
+            var previous = list.SelectedItem as LibraryEntry;
+            refiltering = true;
+            try {
+                list.ItemsSource = visible;
+                list.SelectedItem = previous != null && visible.Contains(previous) ? previous : null;
+            } finally { refiltering = false; }
             count.Text = visible.Count.ToString();
-            var match = visible.FirstOrDefault(x => x.Movie == selected);
-            if (match != null)
-                list.SelectedItem = match;
-            else if (visible.Count > 0)
-                list.SelectedIndex = 0;
-            else {
+            if (list.SelectedItem == null) {
+                if (displayed != null) {
+                    ++version;
+                    inspector?.Dispose();
+                    inspector = null;
+                    displayed = null;
+                    source = null;
+                }
                 details.Children.Clear();
-                details.Children.Add(Cinema.Text(search.Text.Length == 0 ? "No MKVs in this folder." : "No matching movies.", 14, Cinema.Muted));
+                nodeBadges.Clear();
+                details.Children.Add(Cinema.Text(visible.Count > 0 ? "Select a movie to see its details." :
+                    search.Text.Length == 0 ? "No MKVs in this folder." : "No matching movies.", 14, Cinema.Muted));
             }
-            ScheduleInspection();
         }
         void OpenMovie() {
             var picker = new Microsoft.Win32.OpenFileDialog { Title = "Open Movie", Filter = "Local movies|*.mkv;*.mp4;*.mov;*.webm;*.avi;*.m4v", CheckFileExists = true };
@@ -395,19 +379,16 @@ namespace CineAdapt.Windows {
                 list.SelectedIndex = 0;
             } catch (Exception ex) { SetNotice(ex.Message); }
         }
-        void ScheduleInspection() {
-            hoverTimer.Stop();
-            hoverTimer.Start();
-        }
-        async Task Inspect() {
-            Movie movie = target;
-            if (movie == null || movie == displayed)
-                return;
+        async Task InspectSelection() {
+            var movie = (list.SelectedItem as LibraryEntry)?.Movie;
+            if (movie == null || movie == displayed) return;
             displayed = movie;
             source = null;
             int current = ++version;
             if (inspector != null)
                 inspector.Dispose();
+            nodeBadges.Clear();
+            showingLive = false;
             BuildDetails(movie);
             if (demo) {
                 bool dv = movie.Name.Contains("Dolby");
@@ -415,6 +396,9 @@ namespace CineAdapt.Windows {
                 RefreshPath();
                 return;
             }
+            // Paint the card immediately; a double-click starts playback and supplies its own metadata.
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if (closed || current != version || IsPlaying(movie)) return;
             var backend = Backends.Create();
             inspector = backend;
             try {
@@ -427,8 +411,7 @@ namespace CineAdapt.Windows {
                 source = SourcePresentation.From(backend);
                 RefreshPath();
                 BuildSourceDetails(movie);
-                BuildFormatLookup();
-            } catch (Exception ex) { if (!closed && current == version) inspectionNotice.Text = ex.Message; } finally { backend.Dispose(); }
+            } catch (Exception ex) { if (!closed && current == version) inspectionNotice.Text = ex.Message; } finally { if (ReferenceEquals(inspector, backend)) inspector = null; backend.Dispose(); }
         }
         void BuildDetails(Movie movie) {
             details.Children.Clear();
@@ -459,19 +442,9 @@ namespace CineAdapt.Windows {
             play.Content = Cinema.Label("play", IsPlaying(movie) ? "Show Player" : "Play MKV", Cinema.Color("#1A1408"));
             play.Visibility = demo ? Visibility.Collapsed : Visibility.Visible;
             actions.Children.Add(play);
-            pin = Cinema.Button("", "CircleButton", delegate {
-                pinned = pinned == null ? movie : null;
-                pin.ToolTip = pinned == null ? "Pin details" : "Unpin details";
-                pin.Background = pinned == null ? Cinema.Color("#14FFFFFF") : Cinema.Color("#30F7E0C2");
-                pin.Content = Cinema.Icon(pinned == null ? "pin" : "pin-filled", 18, pinned == null ? Cinema.Ink : Cinema.Gold);
-                ScheduleInspection();
-            });
-            pin.Content = Cinema.Icon("pin", 18, Cinema.Ink);
-            System.Windows.Automation.AutomationProperties.SetName(pin, "Pin details");
-            pin.ToolTip = pinned == null ? "Pin details" : "Unpin details";
-            pin.Margin = new Thickness(12, 0, 0, 0);
-            actions.Children.Add(pin);
             heroContents.Children.Add(actions);
+            if (!demo)
+                heroContents.Children.Add(SkipRow(movie));
             var hero = new Border { CornerRadius = new CornerRadius(19), BorderBrush = Cinema.Edge, BorderThickness = new Thickness(1), Child = heroContents, Margin = new Thickness(0, 0, 0, 28), Background = new RadialGradientBrush(System.Windows.Media.Color.FromRgb(46, 43, 37), System.Windows.Media.Color.FromRgb(16, 17, 18)) { Center = new Point(.5, 0), GradientOrigin = new Point(.5, 0), RadiusX = .9, RadiusY = 1.5, ColorInterpolationMode = ColorInterpolationMode.SRgbLinearInterpolation } };
             details.Children.Add(hero);
             var pathHeading = Cinema.Role("Playback path", "title");
@@ -489,10 +462,38 @@ namespace CineAdapt.Windows {
             details.Children.Add(Flow("Sound", "speaker", out soundSource, out soundInfo, out soundProcessing, out soundProcessingInfo, out soundDevice, out soundDeviceInfo));
             formatLookup = new Expander { Header = Cinema.Label("film", "Audio format lookup", Cinema.Ink), Margin = new Thickness(0, 0, 0, 13) };
             details.Children.Add(formatLookup);
-            BuildFormatLookup();
+            formatSignature = null;
+            formatLookup.Expanded += delegate { BuildFormatLookup(); };
             sourceDisclosure = new Expander { Header = "Source and device details" };
+            sourceDisclosure.Expanded += delegate { BuildSourceDetails(movie); };
             details.Children.Add(sourceDisclosure);
-            BuildSourceDetails(movie);
+        }
+        // "Skip marked scenes" (applies to every movie) and this movie's ranges, reachable before pressing Play.
+        FrameworkElement SkipRow(Movie movie) {
+            skipMovie = movie;
+            var column = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 18, 0, 0) };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+            KeyboardNavigation.SetDirectionalNavigation(row, KeyboardNavigationMode.Contained);
+            skipToggle = new CheckBox { Content = "Skip marked scenes", IsChecked = SkipStore.Shared.Enabled, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Applies to every movie. Turning it off keeps the saved ranges." };
+            skipToggle.Click += delegate { SkipStore.Shared.Enabled = skipToggle.IsChecked == true; };
+            row.Children.Add(skipToggle);
+            var edit = Cinema.Button("Edit marked scenes…", "PlainButton", delegate { MarkedScenesEditor.Show(this, movie, 0); RefreshSkip(); });
+            edit.Margin = new Thickness(16, 0, 0, 0);
+            edit.Background = Cinema.Color("#14FFFFFF");
+            row.Children.Add(edit);
+            column.Children.Add(row);
+            skipStatus = Cinema.Role("", "caption");
+            skipStatus.HorizontalAlignment = HorizontalAlignment.Center;
+            skipStatus.Margin = new Thickness(0, 6, 0, 0);
+            column.Children.Add(skipStatus);
+            RefreshSkip();
+            return column;
+        }
+        void RefreshSkip() {
+            if (skipToggle == null || skipMovie == null) return;
+            skipToggle.IsChecked = SkipStore.Shared.Enabled;
+            skipStatus.Text = MarkedScenes.Status(skipMovie);
+            skipStatus.Foreground = SkipStore.Shared.Enabled && SkipStore.Shared.Ranges(skipMovie.Path, skipMovie.Bytes).Count > 0 ? Cinema.Gold : Cinema.Muted;
         }
         FrameworkElement Flow(string label, string icon, out TextBlock a, out TextBlock ad, out TextBlock b, out TextBlock bd, out TextBlock c, out TextBlock cd) {
             var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 24) };
@@ -544,6 +545,9 @@ namespace CineAdapt.Windows {
         void ShowBadges(TextBlock node, string[] keys, double height) {
             StackPanel host;
             if (!nodeBadges.TryGetValue(node, out host)) return;
+            string signature = String.Join("|", keys);
+            if (Equals(host.Tag, signature)) return;
+            host.Tag = signature;
             host.Children.Clear();
             host.Visibility = keys.Length > 0 ? Visibility.Visible : Visibility.Collapsed; // no empty gap where a stage has no format
             foreach (string key in keys.Take(3)) {
@@ -552,16 +556,19 @@ namespace CineAdapt.Windows {
                 host.Children.Add(badge);
             }
         }
+        bool showingLive;
         bool IsPlaying(Movie movie) {
-            return player != null && !player.IsDisposed && player.MoviePath == movie.Path && player.CurrentBackend != null;
+            return movie != null && player != null && !player.IsDisposed && player.MoviePath == movie.Path;
         }
         void RefreshPath() {
             if (displayed == null || pictureSource == null)
                 return;
-            bool live = IsPlaying(displayed);
+            bool live = IsPlaying(displayed) && player.CurrentBackend != null && !player.Busy;
+            showingLive = live;
             SourcePresentation info = live ? SourcePresentation.From(player.CurrentBackend) : source;
             AudioSnapshot audio = live ? player.Audio : this.audio;
             DisplaySnapshot display = live ? player.Display : this.display;
+            if (live) source = info;
             if (info == null)
                 return;
             inspectionNotice.Text = demo ? "Sample metadata · no movie loaded" : "";
@@ -577,7 +584,9 @@ namespace CineAdapt.Windows {
             ShowBadges(soundProcessing, sentAsIs ? info.SoundBadges : new[] { "text:PCM" }, 26);
             ShowBadges(soundDevice, new string[0], 26);
             // Hero badges: the formats in this file.
-            if (heroBadges != null) {
+            string heroSignature = String.Join("|", info.PictureBadges.Concat(info.SoundBadges).Take(6));
+            if (heroBadges != null && !Equals(heroBadges.Tag, heroSignature)) {
+                heroBadges.Tag = heroSignature;
                 heroBadges.Children.Clear();
                 foreach (string key in info.PictureBadges.Concat(info.SoundBadges).Take(6)) {
                     var badge = Badges.Create(key, 26);
@@ -596,18 +605,19 @@ namespace CineAdapt.Windows {
             soundProcessingInfo.Text = live ? info.AudioDetail : "Layout and rate checked when playback starts";
             soundDevice.Text = audio.Name;
             soundDeviceInfo.Text = audio.Channels > 0 ? audio.Channels + " device channels · " + (audio.Rate / 1000.0).ToString("0.###") + " kHz" : "Audio format unavailable";
-            play.Content = Cinema.Label(live ? "display" : "play", live ? "Show Player" : "Play MKV", Cinema.Color("#1A1408"));
-            pin.ToolTip = pinned == null ? "Pin details" : "Unpin details";
-            pin.Background = Cinema.Color(pinned == null ? "#14FFFFFF" : "#30F7E0C2");
+            if (!Equals(play.Tag, live)) {
+                play.Tag = live;
+                play.Content = Cinema.Label(live ? "display" : "play", live ? "Show Player" : "Play MKV", Cinema.Color("#1A1408"));
+            }
             string signature = live + "/" + info.Sound + "/" + info.AudioDelivery;
-            if (signature != formatSignature) {
+            if (formatLookup.IsExpanded && signature != formatSignature) {
                 formatSignature = signature;
                 BuildFormatLookup();
             }
         }
         void BuildFormatLookup() {
             var content = new StackPanel();
-            bool live = displayed != null && IsPlaying(displayed);
+            bool live = IsPlaying(displayed) && player.CurrentBackend != null && !player.Busy;
             var data = live ? SourcePresentation.From(player.CurrentBackend) : source;
             if (data != null && data.AudioTrackDescriptions.Length > 0) {
                 var heading = Cinema.Role("Tracks in this file", "overline");
@@ -664,7 +674,7 @@ namespace CineAdapt.Windows {
             formatLookup.Content = content;
         }
         void BuildSourceDetails(Movie movie) {
-            if (sourceDisclosure == null)
+            if (sourceDisclosure == null || !sourceDisclosure.IsExpanded)
                 return;
             var content = new StackPanel();
             content.Children.Add(Cinema.Text(source == null ? "Source details appear after inspection." : source.SourceDetails, 11, Cinema.Muted));
@@ -680,7 +690,7 @@ namespace CineAdapt.Windows {
             sourceDisclosure.Content = content;
         }
         void Start(bool preview) {
-            Start(displayed ?? target, preview);
+            Start((list.SelectedItem as LibraryEntry)?.Movie, preview);
         }
         void Start(Movie movie, bool preview) {
             if (movie == null || demo)
@@ -691,8 +701,24 @@ namespace CineAdapt.Windows {
             }
             if (player != null && !player.IsDisposed)
                 player.Close();
-            player = new PlayerWindow(movie, preview);
-            player.Show();
+            // Playback owns this file now. Drop a pending inspection before it competes for the disk.
+            if (movie == displayed) {
+                ++version;
+                inspector?.Dispose();
+                inspector = null;
+            }
+            var opened = new PlayerWindow(movie, preview);
+            player = opened;
+            opened.FormClosed += delegate {
+                Dispatcher.BeginInvoke(new Action(async () => {
+                    if (closed || player != opened || displayed != movie) return;
+                    if (source == null) {
+                        displayed = null;
+                        await InspectSelection();
+                    } else RefreshPath();
+                }));
+            };
+            opened.Show();
             RefreshPath();
         }
         void PreviewMenu() {
@@ -725,7 +751,9 @@ namespace CineAdapt.Windows {
             ShowCollection("Sample collection");
             entries = new List<LibraryEntry> { new LibraryEntry { Movie = new Movie { Name = "HDR10 reference", Path = "sample-hdr" } }, new LibraryEntry { Movie = new Movie { Name = "Dolby Vision reference", Path = "sample-dv" } } };
             Refilter();
-            list.SelectedIndex = 0;
+        }
+        internal void ReviewCard(string path) {
+            if (File.Exists(path)) AddMovie(path);
         }
         internal void ReviewMovie(string path) {
             if (!File.Exists(path)) return;
