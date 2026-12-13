@@ -1,17 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
-using System.IO.Pipes;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
-using Microsoft.Win32;
-using Microsoft.Win32.SafeHandles;
 using System.Security.Cryptography;
 
 namespace CineAdapt.Windows {
@@ -52,7 +42,7 @@ namespace CineAdapt.Windows {
             string directory = Path.Combine(Root, "runtime");
             string lockPath = Path.Combine(Root, "runtime-lock.json");
             if (!File.Exists(lockPath))
-                throw new IOException("Playback components are missing. Run Windows/setup-runtime.ps1 -Approved after approving the download.");
+                throw new IOException("Playback components are missing. Run Windows/scripts/setup-runtime.ps1 -Approved after approving the download.");
             string lockText; byte[] lockBytes;
             lock (holdGate) {
                 var lockStream = Hold(lockPath, null);

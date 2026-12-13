@@ -1,0 +1,74 @@
+<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Padding="32,56,32,20">
+  <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#00000000" Offset="0"/><GradientStop Color="#A6000000" Offset="0.5"/><GradientStop Color="#E0000000" Offset="1"/></LinearGradientBrush></Border.Background>
+  <StackPanel>
+    <!-- Status: only when there is something to say; a small chip, not a bar. -->
+    <Border x:Name="StatusChip" CornerRadius="14" Background="#33FFFFFF" Padding="12,6" HorizontalAlignment="Left" Margin="0,0,0,8" Visibility="Collapsed"><TextBlock x:Name="Status" FontSize="12" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></Border>
+    <!-- Seek: 32 px tall hit area, elapsed and total time at fixed widths so the bar never shifts. -->
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="64"/><ColumnDefinition Width="*"/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
+      <TextBlock x:Name="Elapsed" Text="0:00:00" FontSize="13" FontWeight="SemiBold" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+      <Slider x:Name="Seek" Grid.Column="1" Minimum="0" Maximum="1" VerticalAlignment="Center" IsMoveToPointEnabled="True" SmallChange="5" LargeChange="30" AutomationProperties.Name="Seek"/>
+      <!-- Marked scenes on the timeline: filled while they are skipped, faint while skipping is off. -->
+      <Canvas x:Name="SkipMarks" Grid.Column="1" Height="4" VerticalAlignment="Center" IsHitTestVisible="False" ClipToBounds="True"/>
+      <TextBlock x:Name="Duration" Grid.Column="2" Text="0:00:00" FontSize="13" Foreground="{DynamicResource Muted}" TextAlignment="Right" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+    </Grid>
+    <!-- Controls: formats left, transport centred, view controls right. -->
+    <Grid Margin="0,4,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <StackPanel x:Name="BadgeHost" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Button x:Name="Back" Style="{DynamicResource IconButton}" ToolTip="Back 10 seconds (←)" AutomationProperties.Name="Back 10 seconds"/>
+        <Button x:Name="Toggle" Style="{DynamicResource PlayButton}" Margin="14,0" ToolTip="Play or pause (Space)" AutomationProperties.Name="Play or pause"/>
+        <Button x:Name="Forward" Style="{DynamicResource IconButton}" ToolTip="Forward 10 seconds (→)" AutomationProperties.Name="Forward 10 seconds"/>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <Button x:Name="SkipIndicator" Style="{DynamicResource PlainButton}" Padding="0" Margin="0,0,8,0" Visibility="Collapsed" AutomationProperties.Name="Family mode"><Border x:Name="SkipPill" CornerRadius="13" BorderThickness="1" Padding="11,4"><TextBlock x:Name="SkipPillText" FontSize="12" FontWeight="SemiBold" TextWrapping="NoWrap"/></Border></Button>
+        <Button x:Name="AdvancedButton" Style="{DynamicResource IconButton}" ToolTip="Playback settings: picture, sound, audio, subtitles" AutomationProperties.Name="Playback settings"/>
+        <Button x:Name="Fullscreen" Style="{DynamicResource IconButton}" Margin="4,0,0,0" ToolTip="Full screen (F11)" AutomationProperties.Name="Full screen"/>
+      </StackPanel>
+    </Grid>
+    <!-- Time under the pointer while hovering the seek bar. -->
+    <Popup x:Name="SeekPreview" Placement="Relative" StaysOpen="True" AllowsTransparency="True" IsHitTestVisible="False"><Border CornerRadius="8" Background="#F2222224" BorderBrush="#33FFFFFF" BorderThickness="1" Padding="10,5"><TextBlock x:Name="SeekPreviewText" FontSize="13" FontWeight="SemiBold" TextWrapping="NoWrap"/></Border></Popup>
+    <Popup x:Name="Advanced" Placement="Top" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="30" HorizontalOffset="0">
+      <Border Width="380" CornerRadius="16" Background="#F51B1C1F" BorderBrush="#33FFFFFF" BorderThickness="1">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Grid Margin="20,16,20,14"><TextBlock Text="Playback" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="Esc to close" FontSize="11" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
+          <Border Grid.Row="1" BorderBrush="{DynamicResource Edge}" BorderThickness="0,1,0,0">
+            <ScrollViewer x:Name="AdvancedScroll" MaxHeight="650" VerticalScrollBarVisibility="Auto"><StackPanel Margin="20,16,20,20">
+              <!-- What this file contains and what is being sent: badges first, one quiet line of text each. -->
+              <Border CornerRadius="12" Background="#10FFFFFF" Padding="16,14">
+                <StackPanel>
+                  <TextBlock Text="PICTURE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,8"/>
+                  <StackPanel x:Name="PictureBadges" Orientation="Horizontal" MinHeight="26"/>
+                  <TextBlock x:Name="PictureSummary" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,8,0,0"/>
+                  <Border Height="1" Background="{DynamicResource Edge}" Margin="0,14"/>
+                  <TextBlock Text="SOUND" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,8"/>
+                  <StackPanel Orientation="Horizontal" MinHeight="26"><StackPanel x:Name="SoundSourceBadges" Orientation="Horizontal"/><TextBlock Text="›" FontSize="18" Foreground="{DynamicResource Muted}" Margin="10,-2,10,0" VerticalAlignment="Center"/><StackPanel x:Name="SoundOutBadges" Orientation="Horizontal"/></StackPanel>
+                  <TextBlock x:Name="SoundSummary" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,8,0,0"/>
+                </StackPanel>
+              </Border>
+              <TextBlock x:Name="PictureNote" FontSize="12" Foreground="{DynamicResource Muted}" Margin="2,12,2,0" Visibility="Collapsed"/>
+              <TextBlock x:Name="Loss" FontSize="12" Foreground="{DynamicResource Issue}" Margin="2,10,2,0"/>
+
+              <TextBlock Text="PICTURE MODE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,22,0,8"/>
+              <ComboBox x:Name="Picture" AutomationProperties.Name="Picture mode"/>
+              <TextBlock Text="AUDIO OUTPUT" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,18,0,8"/>
+              <ComboBox x:Name="Sound" AutomationProperties.Name="Audio output"/>
+
+              <StackPanel x:Name="AudioRow"><TextBlock Text="AUDIO TRACK" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,22,0,8"/><ComboBox x:Name="Audio" AutomationProperties.Name="Audio track"/></StackPanel>
+              <StackPanel x:Name="SubtitleRow"><TextBlock Text="SUBTITLES" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,18,0,8"/><ComboBox x:Name="Subtitles" AutomationProperties.Name="Subtitles"/></StackPanel>
+              <StackPanel x:Name="SkipRow"><TextBlock Text="FAMILY MODE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,18,0,4"/><CheckBox x:Name="SkipMarked" Content="Family mode" ToolTip="Skips the scenes you chose, in every movie. Turning it off keeps them saved."/><TextBlock x:Name="SkipSummary" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,2,0,8"/><Button x:Name="EditMarked" Style="{DynamicResource PlainButton}" Background="#14FFFFFF" HorizontalAlignment="Left" Content="Scenes to skip…" AutomationProperties.Name="Scenes to skip"/></StackPanel>
+              <StackPanel x:Name="ChapterRow"><TextBlock Text="CHAPTERS" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,18,0,8"/><ComboBox x:Name="Chapters" AutomationProperties.Name="Chapters"/></StackPanel>
+
+              <Border Height="1" Background="{DynamicResource Edge}" Margin="0,22,0,10"/>
+              <CheckBox x:Name="KeepVisible" Content="Keep controls visible in full screen"/>
+              <CheckBox x:Name="ShowDiagnostics" Content="Show playback diagnostics"/>
+              <TextBlock x:Name="Diagnostics" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,10,0,0" Visibility="Collapsed"/>
+            </StackPanel></ScrollViewer>
+          </Border>
+        </Grid>
+      </Border>
+    </Popup>
+  </StackPanel>
+</Border>

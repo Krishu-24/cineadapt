@@ -23,7 +23,7 @@ The reported 32 bits per pixel is a desktop framebuffer value, **not evidence of
 
 ## Resume the physical baseline
 
-**Recorder (added 6 December 2026):** `.\Windows\hdmi-baseline.ps1` writes `WindowsBuild\hdmi-baseline.md` (plus a timestamped copy). It is read-only and fills in steps 1–2 for every active output and endpoint, with API readings and what the display advertises in its EDID kept apart:
+**Recorder (added 6 December 2026):** `.\Windows\scripts\hdmi-baseline.ps1` writes `WindowsBuild\hdmi-baseline.md` (plus a timestamped copy). It is read-only and fills in steps 1–2 for every active output and endpoint, with API readings and what the display advertises in its EDID kept apart:
 
 - per display: DXGI colour space, bits per colour, desktop mode and refresh, the output technology (HDMI, DisplayPort, internal), Windows' advanced-colour flags with the derived mode (HDR on, automatic colour management that is SDR, or off), SDR white level, and the EDID (identity, preferred timing, advertised HDR static metadata and peak/min nits, colourimetry, Dolby Vision/HDR10+ blocks, HDMI/HDMI Forum TMDS limits, advertised audio formats and speaker allocation; serial numbers are not read);
 - per audio endpoint: form factor, mix and device formats, spatial-audio capacity, the exclusive-mode PCM matrix (2/6/8 channels, 44.1–192 kHz, 16/24/32 bit) and which IEC 61937 transports (AC-3, DTS, E-AC-3, DTS-HD, TrueHD/MAT) the driver accepts.

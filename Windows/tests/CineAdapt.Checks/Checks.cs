@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -383,7 +382,7 @@ namespace CineAdapt.Windows {
                         complete.TrySetResult(true);
                     } catch (Exception ex) { complete.TrySetException(ex); } finally { form.Close(); }
                 };
-                Application.Run(form);
+                MessageLoop.Run(form);
             });
             thread.IsBackground = true;
             thread.SetApartmentState(ApartmentState.STA);
@@ -447,7 +446,7 @@ namespace CineAdapt.Windows {
                         complete.TrySetResult(true);
                     } catch (Exception ex) { complete.TrySetException(ex); } finally { form.Close(); }
                 };
-                Application.Run(form);
+                MessageLoop.Run(form);
             });
             thread.IsBackground = true;
             thread.SetApartmentState(ApartmentState.STA);

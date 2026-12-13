@@ -1,17 +1,7 @@
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
-using System.IO.Pipes;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Win32;
-using Microsoft.Win32.SafeHandles;
 
 namespace CineAdapt.Windows {
     // Reads the MKV segment header inside the isolated container probe; never parses in-process.
@@ -47,7 +37,7 @@ namespace CineAdapt.Windows {
                         }
                     }
                     if (child.ExitCode != 0)
-                        throw new IOException("The isolated container header check failed.");
+                        throw new IOException("The isolated container header check failed (exit code 0x" + child.ExitCode.ToString("X") + ").");
                     object evidence = Json.Read(output.GetAwaiter().GetResult());
                     return new ContainerEvidence { IndexedSeconds = Json.Number(Json.Get(evidence, "indexedSeconds"), 0), SegmentSizeKnown = Object.Equals(Json.Get(evidence, "segmentSizeKnown"), true), Incomplete = Object.Equals(Json.Get(evidence, "incomplete"), true), FileBytes = (long)Json.Number(Json.Get(evidence, "fileBytes"), 0), DeclaredEnd = (long)Json.Number(Json.Get(evidence, "declaredEnd"), 0) };
                 }

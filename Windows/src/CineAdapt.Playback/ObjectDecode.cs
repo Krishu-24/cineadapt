@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
-using CineAdapt.Core;
 
 namespace CineAdapt.Windows {
     // Runs the TrueHD object decoder in the AppContainer helper and returns validated blocks.

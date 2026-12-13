@@ -1,5 +1,4 @@
 using System;
-using CineAdapt.Core;
 
 namespace CineAdapt.Windows {
     // Collects the read-only hardware baseline. Never changes a setting or opens an audio stream.

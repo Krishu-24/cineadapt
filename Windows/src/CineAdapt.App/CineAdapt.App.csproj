@@ -17,7 +17,7 @@
     <AppHostRelativeDotNet>dotnet</AppHostRelativeDotNet>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Library.xaml;Styles.xaml;Transport.xaml" LogicalName="CineAdapt.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Library\Library.xaml;Design\Styles.xaml;Player\Transport.xaml" LogicalName="CineAdapt.%(Filename)%(Extension)" />
     <ProjectReference Include="..\CineAdapt.Core\CineAdapt.Core.csproj" />
     <ProjectReference Include="..\CineAdapt.Devices\CineAdapt.Devices.csproj" />
     <ProjectReference Include="..\CineAdapt.Sandbox\CineAdapt.Sandbox.csproj" />

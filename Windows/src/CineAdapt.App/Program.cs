@@ -22,7 +22,7 @@ namespace CineAdapt.Windows {
             var application = new System.Windows.Application();
             application.Resources = (System.Windows.ResourceDictionary)Cinema.Resource("Styles.xaml");
             System.Windows.Forms.Integration.WindowsFormsHost.EnableWindowsFormsInterop();
-            var library = new MacLibraryWindow();
+            var library = new LibraryWindow();
             if (args.Length == 1 && args[0] == "--review-fixture")
                 library.ContentRendered += delegate {
                     library.ReviewFixture();

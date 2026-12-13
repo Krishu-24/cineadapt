@@ -18,6 +18,8 @@ csharp_new_line_before_finally = false
 csharp_space_after_keywords_in_control_flow_statements = true
 csharp_indent_case_contents = true
 csharp_indent_switch_labels = true
+# Unused `using` directives are reported by the build.
+dotnet_diagnostic.IDE0005.severity = warning
 
 [*.{csproj,props,targets,slnx,config}]
 indent_size = 2
