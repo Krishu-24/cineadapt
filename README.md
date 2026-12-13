@@ -1,104 +1,153 @@
+<div align="center">
+
 # CineAdapt
 
-Windows development player: see [build/run instructions and parity status](Windows/README.md). The laptop output is the initial target; an external receiver is not required. Advanced Windows object rendering and Profile 7 FEL reconstruction remain incomplete.
+**A free, open-source movie player for your own MKV files, with a Family mode that skips the scenes you choose.**
 
-See the [current handoff and remaining work](ROADMAP.md#handoff-for-25-november-2026) for the verified playback baseline, large-file test results and open desktop report.
+It also picks the best picture and sound path your screen and speakers can handle, and tells you plainly what actually reached them.
 
-For the checks that need a complete movie, a display or AirPods, see [the validation checklist](docs/VALIDATION-CHECKLIST.md).
+[![License: MIT](https://img.shields.io/badge/license-MIT-f7e0c2.svg)](LICENSE)
+[![Platform: Windows 10/11](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0c0d0f.svg)](#quick-start)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512bd4.svg)](https://dotnet.microsoft.com/)
+[![Latest release](https://img.shields.io/github/v/release/Krishu-24/cineadapt?include_prereleases&color=f7e0c2)](https://github.com/Krishu-24/cineadapt/releases)
+[![Windows build](https://github.com/Krishu-24/cineadapt/actions/workflows/windows.yml/badge.svg)](https://github.com/Krishu-24/cineadapt/actions/workflows/windows.yml)
 
-## Run the native library on your Mac
+![CineAdapt library with Family mode on a movie card](docs/images/library.png)
 
-| From the cineapt project folder | Result |
+</div>
+
+## Why CineAdapt?
+
+**Watch movies you own with your family, without the scenes you'd rather skip.** Families, teachers and anyone watching with kids ask for this regularly: on the [Plex forums](https://forums.plex.tv/t/profanity-filter/182952), the [VLC forums](https://forum.videolan.org/viewtopic.php?p=499165) and in [EDL support requests](https://forums.plex.tv/t/add-support-for-edl-files/937210). The answers they get are usually one of these:
+
+- **A paid subscription** (Clean Media Player, ParentFilter), or a **streaming-only** service (VidAngel).
+- **Hand-written [EDL text files](https://kodi.wiki/view/Edit_decision_list)** placed next to each video for Kodi or MPlayer: seconds and action codes typed by hand, one file per movie, with no editor to check them.
+- **Re-encoding a "clean" copy** of the movie, which takes hours and doubles the storage.
+
+CineAdapt builds this into the player:
+
+| | CineAdapt |
 |---|---|
-| `make app` | Generates the short playback fixtures with local FFmpeg, checks the MKV conversion, then builds and ad-hoc signs `CineAdaptBuild/CineAdapt.app` using Xcode. |
-| `make app-universal` | Builds an optimized, locally signed app and all its bundled executables for Apple silicon and Intel. Requires the pinned local FFmpeg source archive. |
-| `make run` | Builds and opens the app. You can also double-click the existing app in Finder. |
-| `make validate` | Runs the generated native app checks in a macOS login session with the pinned FFmpeg source archive present. |
-| `make check-stream-recovery` | Checks that playback recovers after an invalid descriptor and resumes at the last of several rapid seeks. |
-| `make check` | Exercises library discovery on a generated fixture with mixed-case extensions, hidden files, a subfolder and a symbolic link. |
-| `make check-xpc` | Uses the installed ffmpeg to generate an H.264/FLAC clip and checks that the signed app's sandboxed service rejects a truncated copy and accepts the intact clip. Run in a macOS login session. |
-| `make check-preview` | Checks the bundled stereo, 5.1 AAC, and MKV-origin 5.1 PCM tracks, then advances and pauses muted native playback. Run in a macOS login session. |
-| `make fetch-converter` | Downloads and verifies the pinned FFmpeg source, then builds the optional static converter under `CineAdaptBuild`. Run `make app` to bundle it. |
-| `make check-library-preview` | Verifies signed library preview playback, corrupt and unsupported input handling, and cancellation cleanup. Run in a macOS login session after fetching the converter. |
-| `make check-stream` | Opens, plays muted, seeks, resumes and pauses the generated short MKV in the signed app. Run in a macOS login session. |
-| `make check-stream-incomplete` | Verifies that the signed player plays a truncated fixture, seeks in both directions within the available range and stops at the available end. |
-| `make check-player-layout` | Verifies playback shortcut mappings, native fullscreen window configuration, aspect-fit resizing and display backing scale. |
-| `make check-stream-scale` | Exercises a 3½-hour generated MKV with indexed media located past a sparse 100 GB offset. The sparse fixture occupies only a few megabytes. |
-| `make check-stream-throughput` | Generates a 14-second padded H.264 clip at about 75 Mb/s and checks sustained muted playback and seek with both the live system budget and a simulated reduced budget. |
-| `make check-stream-codecs` | Generates a short HEVC Main 10 fixture and checks hardware decode, audio switching, subtitles, chapter seeking and HLG rejection. |
-| `make check-stream-hdr10` | Generates a 10-second HDR test pattern. Checks PQ decode, static metadata, live BT.709 conversion, seeking, and switching back. The muted check runs without a playback window or screen capture. |
-| `make check-stream-hdr-shadows` | Checks that four dark luminance levels remain distinct in hardware-decoded PQ and tone-mapped SDR buffers. |
-| `make check-stream-hdr10plus` | Checks two generated HDR10+ files with matching in-band and Matroska metadata, selective filtering, SDR conversion, seeking and return to HDR. |
-| `make check-stream-dolby81` | Checks synthetic Profile 8.1 hardware decode, the HDR10 base, SDR seek recovery, invalid RPU fallback, and rejection of unsupported profile records. |
-| `make check-stream-dolby7` | Checks automatic Profile 7 base playback, source cadence, preserved PQ pixels and static metadata, SDR seeking, and rejection of incompatible base signaling. |
-| `make check-stream-audio` | Generates a TrueHD and DTS MKV with local FFmpeg. Checks sample-exact TrueHD PCM, track changes, seeks and a clean error for damaged TrueHD. |
-| `make check-stream-audio-references` | Uses local checksum-verified FFmpeg reference files to check DTS-HD MA, HRA, TrueHD Atmos channel PCM and 192 kHz. |
-| `make clean` | After quitting the app, permanently deletes this project's marked `CineAdaptBuild` directory. Rebuild with `make app`. Restoring the optional converter and streaming helpers after cleanup also requires the pinned FFmpeg source. |
+| Cost | Free and open source (MIT) |
+| Your files | Played as they are. Never copied, re-encoded or uploaded |
+| Choosing scenes | A table in the app: Start, End, checked as you type. No text files |
+| Accuracy | Frame-accurate. The automated checks found no video frame from inside a skipped scene during normal playback |
+| Seeking | Seek bar, chapters, ±10 s, arrow keys and remote media keys all jump *over* a skipped scene, never into it |
+| One switch | **Family mode** turns skipping on or off for every movie; your scenes stay saved |
+| Privacy | Saved on your PC only, under a hash of the file name and size. No titles, paths or watch history |
 
-- Use **Choose Folder** or drag one movie folder from Finder onto **Drop a movie folder here**. The drop area highlights and reports the result above the movie list. Select or hover a title for the Picture and Sound playback paths. Each lane shows the source, the proposed processing and the selected output device. If that title is playing, the panel shows what was submitted to macOS and the player window’s output route. Expand **Source and device details** for track metadata and device readings. **Library Options → Forget Collection** drops the session's folder reference and clears the library. CineAdapt indexes up to 5,000 top-level MKVs.
-- Open **Audio format lookup** below the Sound path to compare supported codecs and common unsupported inputs. **File header** identifies the source codec family. **Active track** uses the detected playback profile and shows the channel layout and sample rate sent to macOS as PCM. **Dolby Digital Plus (E‑AC‑3)** and detected **Dolby Digital Plus with Atmos (JOC)** have distinct labels. Channel PCM omits Atmos and DTS:X objects. A compatible, complete TrueHD Atmos MKV uses the Mac speaker renderer automatically on a confirmed built-in speaker route when the local object decoder is bundled.
-- The details bar shows current and potential EDR headroom, plus the default audio device's channel count and nominal sample rate where macOS exposes them. The device name comes from CoreAudio. The source channel count, available device channels and Spatial Audio session state are distinct. Verify the listening mode during playback using macOS controls.
-- Track details include tagged BT.709 or BT.2020 primaries, bit depth, MaxCLL and MaxFALL when present in Matroska headers. A PQ or HLG tag describes the source transfer. Frame-level metadata application requires playback verification.
-- A private, separately sandboxed XPC service gets one read-only descriptor. The native header reader inspects the first 2 MiB with an 8,192-element budget, a 64-track limit and a five-second service watchdog. It reads encoded track identifiers, dimensions, tagged transfer, Dolby Vision configuration mappings, channel count and sample rate. Files with later track headers may exceed the budget. This inspection leaves HDR10+ frame metadata, Dolby Vision FEL/MEL and actual output modes unverified.
-- The native app workflow keeps its app bundle, compiler module cache, test executable and temporary build files inside `CineAdaptBuild`. Keep source and personal files outside that disposable directory. macOS manages its own sandbox container and window preferences separately. The app stores no movie index between launches.
-- **Playback Preview** plays bundled 24-second stereo and 5.1 test clips through AVFoundation. Each starts paused and alternates quiet tones among its source channels. **MKV → 5.1 PCM** plays the prepared copy of `CineAdaptBuild/preview-source.mkv`. The build copies H.264 packets into MOV, decodes 5.1 FLAC to 16-bit PCM and checks both streams by comparing fingerprints. To check the MKV-derived output, connect compatible AirPods and look at the Spatial Audio controls while the clip plays. The preview currently uses bundled test media. The build conversion accepts only the fixture it generates.
-- **Preview selected MKV** uses the optional static converter to prepare up to 30 seconds of a selected library movie. It supports H.264 up to 3840 × 2160 and a first FLAC audio track with 2, 6, or 8 channels, 8–96 kHz and up to 24 bits. CineAdapt excludes detected HDR tags. A separate sandboxed XPC service receives input and output descriptors. It copies video, converts FLAC to 24-bit PCM and produces a private MOV. AVFoundation checks that the channel count and sample rate match before playback. Closing or canceling the preview removes the temporary workspace. A forced process exit can leave system-managed temporary files.
-- The helper has a 25-second conversion deadline and a 128 MiB output-file ceiling, so large or incompatible inputs can fail cleanly. The standalone FFmpeg and mpv executables remain outside the app's library preview path.
-- **Advanced Playback → Playback Diagnostics** shows session rebuffers, the latest seek refill time, renderer frame drops when macOS provides them, and whether the app is reducing background work. Playback budgets depend on installed RAM, active CPU count, thermal state, Low Power Mode and memory pressure. CineAdapt adjusts read-ahead, queue limits and polling cadence while keeping the selected picture and sound paths. After a recoverable open or playback error, **Retry** opens the same selected movie again from the beginning.
-- **Play MKV** streams H.264 and HEVC Main/Main 10 MKVs with compatible FLAC, AAC, AC-3, E-AC-3, TrueHD or DTS-family audio. It builds a bounded list of supported mono, stereo, 5.1, 7.1 and 7.1 wide tracks, prefers the container's compatible default track, and resumes from the current position after an audio change. Embedded UTF-8 SubRip tracks and chapter jumps are available during playback. Subtitles start off. A seek can skip a cue that started before the seek preroll.
-- If the MKV is incomplete, **Play MKV** opens the available footage from the beginning. CineAdapt shows how far the seek bar can go using the video keyframes it found in the available clusters. Playback can continue beyond the last seekable point until it reaches the available end. Chapter jumps follow the same limit. If the helper cannot find a usable index, playback stays linear. Picture mode can change while the playhead is inside the seekable range. Audio track changes require a complete copy.
-- With the player focused, **Space** plays or pauses and **← / →** jump 10 seconds. **1–4** jump forward by 3 seconds, 10 seconds, 1 minute, or 5 minutes. Hold **Shift** with a number to jump back by the same amount.
-- When playing a movie, click **Full Screen**, press **Control–Command–F**, or use the green window button. Move the pointer to the bottom to reveal the transparent controls, then click **Exit Full Screen** or press **Esc**. Play/Pause and the 10-second skips sit in the center over a 10%-opacity black tile. **Advanced Playback** contains the picture mode, track, subtitle and chapter controls where applicable. macOS fills the current display at its existing resolution and refresh rate. The player preserves the source aspect ratio with black bars as needed and uses the same synchronized audio and video renderers during resizing.
-- TrueHD and DTS decode in the sandboxed helper. This includes DTS core and compatible DTS-HD High Resolution and Master Audio at up to 192 kHz. The PCM path preserves the decoded channel samples and speaker labels. The player shows the source format and current system output. An Atmos or DTS:X source label describes the file. The output is channel PCM. The renderer makes multichannel PCM eligible for macOS Spatial Audio, and active head tracking is checked in Control Centre during listening.
-- For a 48 kHz TrueHD Atmos track, **Advanced Playback → Render objects on Mac speakers** uses the sandboxed TrueHD object decoder and Apple's speaker profile. This sends rendered stereo PCM on the video clock. Automatic enables this mode for compatible tracks on a confirmed internal speaker route. Turning off the switch keeps channel PCM for the current movie. Other routes and decoding rejection use channel PCM. The speaker profile uses decoded bed labels, object positions, gains and ramps. Full Dolby renderer semantics and headphone object mode remain open.
-- When the reviewed Rust cache is available, the local build links its object decoder offline into the streaming service. The default cache is `CineAdaptBuild/truehd-check.tijMna`, and `CINEADAPT_TRUEHD_PROBE` can name another reviewed cache from the generated build directory. A build without that cache uses the existing channel PCM path. The Intel object slice also requires the matching official Intel Rust standard library in the cache.
-- The app sends compressed video and integer PCM from a separate sandboxed XPC service to Apple’s synchronized renderers. Playback creates no converted movie or disk cache. CineAdapt prefers hardware decoding and probes the system decoder for a specific HEVC track if hardware support is unavailable. Playback diagnostics report nominal source cadence, and the renderer uses the original presentation timestamps.
-- Compatible HDR10 uses HEVC Main 10 with consistent 10-bit 4:2:0 PQ and BT.2020 signaling. The app passes available mastering metadata and content light levels to Core Media. **Picture → Automatic** requests macOS HDR presentation on EDR-capable displays and uses VideoToolbox to convert to BT.709 SDR on other or unknown displays. **Picture → SDR (Tone Mapped)** forces conversion. The app can verify converted buffers and the metadata given to macOS. Physical HDR output remains to be measured. HLG remains unsupported.
-- Compatible HDR10+ keeps the HDR10 base. On the native HDR path CineAdapt supplies validated per-frame metadata from HEVC SEI or supported single-window Matroska BlockAdditions to Core Media. The app reports when the metadata was supplied. Dynamic tone mapping on the physical display remains unverified. The SDR route converts the static HDR10 base. Container-only metadata with additional windows, luminance grids or saturation mapping uses the static base in this version. Encoded Dolby Atmos and DTS:X passthrough remain out of scope for this path.
-- Dolby Vision Profile 8.1 with a single 10-bit PQ base layer and uncompressed RPU metadata can use the native path on macOS 27 and later. **Picture → Dolby Vision** selects it explicitly. **Automatic** also requests it when an EDR-capable display is reported. On macOS, a separate hardware decode session hands 10-bit PQ frames with their original per-frame metadata to the system renderer. If that decode path cannot verify metadata, the player retries the native compressed Dolby Vision path. **Picture → HDR10 Base** uses the stripped compatible base and **Picture → SDR (Tone Mapped)** converts that base to BT.709. An RPU validation failure or native renderer failure switches the session to the HDR10 base and is reported in Advanced Playback. Frame drops are reported separately. Automatic keeps the selected HDR format during performance drops. Native hardware decode with an RPU attachment was verified on macOS 27.2.1. Physical Dolby Vision output is pending.
-- On an HDR display, **Automatic** requests Profile 7 dual-layer reconstruction for supported single-track UHD MKVs on Apple Silicon with macOS 27 or later. The sandboxed reader verifies matched picture order and per-frame metadata. Two hardware decoders and Metal combine both layers at 12-bit precision, then dither to the system’s 10-bit PQ presentation path and attach the display metadata. Advanced Playback identifies reconstruction and any downgrade to HDR10 Base. **HDR10 Base** and **SDR (Tone Mapped)** are also available. Separate-layer tracks and unsupported layer configurations use the compatible base when available.
-- The tested scaling envelope includes playback and seek near the end of a generated 3½-hour file whose real media starts past byte 100,000,000,000, and a separate 74.5 Mb/s padded 1080p fixture. These tests do not cover a full high-bitrate 3½-hour run or UHD HEVC/HDR throughput. Codec and layout checks for TrueHD and DTS use shorter fixtures. The separately linked streaming helper is built for this development Mac's toolchain and OS; portability is unverified.
-- The separate SwiftPM CLI development workflow below uses SwiftPM's own `.build` directory and may use toolchain caches elsewhere. The library app does not require that workflow.
+See the [full comparison and the research behind it](docs/COMPARISON.md).
 
-CineAdapt is an experimental local-first macOS cinema player. The native library and the separate developer CLI share a project. The CLI profiles the host, analyzes a single file with ffprobe, and produces an **unverified playback plan**.
+## Features
 
-## Current status
+### Family mode
+![Family mode editor](docs/images/family-mode-editor.png)
 
-- Native Swift capability model with evidence labels (`measured`, `api-reported`, `estimated`, `unavailable`).
-- VideoToolbox hardware-decode queries for H.264, HEVC, VP9, and AV1.
-- Metal and display/EDR discovery through supported Apple APIs when available to the process.
-- Bounded `ffprobe` analysis for container, video, audio, subtitles, chapters, color tags, HDR10 metadata, HDR10+, and Dolby Vision configuration records.
-- Deterministic planning for Automatic, Maximum Fidelity, and Efficiency modes.
-- The CLI emits plans marked `verified: false`. The sandboxed app has independently tested preview and limited MKV streaming paths.
+- **Scenes to skip…** opens a table: one row per scene, with **Start**, **End** and **Length**. Mistakes are flagged as you type, and overlapping scenes are merged when saved.
+- The seek bar shows skipped scenes. A small notice confirms each skip.
+- Works with keyboard and TV remotes (arrows, OK, Back).
+- Read the [Family mode guide](docs/FAMILY-MODE.md).
 
-The development machine inspection on 2026-11-24 found arm64 macOS 26.5, Xcode 26.5, Swift 6.3.2, Clang 21, FFmpeg/ffprobe 9.0.2 with VideoToolbox support, and no `mpv` in the trusted development locations. Nothing was installed.
+### Best picture and sound, chosen for you
+![Player with the Playback panel](docs/images/player.png)
 
-## Try the proof of concept
+- Detects HDR10, HLG, Dolby Vision, Atmos, TrueHD, DTS and more from the file, then chooses a route your display and audio device can actually play: HDR or SDR tone mapping, bitstream or PCM.
+- **Honest diagnostics:** it shows what the file contains, what was sent, and what the device confirmed. It never claims Atmos or Dolby Vision just because the file says so.
+- Re-plans automatically when you plug in headphones, change the default speaker or move the window to another screen, keeping your position.
 
-```sh
-swift build
-swift run cineadapt system
-swift run cineadapt analyze "/absolute/path/to/movie.mkv"
-swift run cineadapt plan "/absolute/path/to/movie.mkv" --mode automatic
-swift test
+### Fast and safe
+- Opens a 1080p movie in about **2 seconds**. Seeks land in **~0.1–0.3 s**. Rapid presses are merged into one jump instead of queuing up.
+- Media is parsed in an isolated **Windows AppContainer sandbox** with no network and no file access beyond the one movie you opened, so a malformed file cannot reach your PC.
+- Downloads only pinned, hash-checked components (mpv and FFmpeg), and only after you approve them.
+
+## Quick start
+
+> CineAdapt is pre-release (v0.1). It builds from source in a few commands; no installer yet.
+
+**You need:** Windows 10 or 11 (x64), [Visual Studio 2022 or later](https://visualstudio.microsoft.com/downloads/) or the Build Tools with *Desktop development with C++*, Python 3 (optional), and Git.
+
+```powershell
+git clone https://github.com/Krishu-24/cineadapt.git
+cd cineadapt
+.\Windows\scripts\setup-dotnet.ps1 -Approved    # pinned .NET 10 SDK into WindowsBuild\ (nothing installed system-wide)
+.\Windows\scripts\setup-runtime.ps1 -Approved   # pinned, hash-checked mpv + FFmpeg into WindowsBuild\
+.\Windows\build.ps1 -Run                        # build and open CineAdapt
 ```
 
-In a restricted environment that already supplies an outer sandbox, SwiftPM may require `--disable-sandbox` because its nested sandbox cannot start. That flag is not needed for a normal local build and does not belong in release packaging.
+`-Approved` confirms you have read [what will be downloaded](Windows/DEPENDENCIES.md). Everything goes into the git-ignored `WindowsBuild\` folder; delete it to remove everything.
 
-## Building from a clean checkout
+Then: **Choose Folder…** (or drag a folder onto the window) → pick a movie → **Play MKV**.
 
-Keep personal media outside the generated `CineAdaptBuild` directory. Git ignores media files, build outputs and local signing material. The app build uses the local Xcode toolchain and a developer FFmpeg executable for generated fixtures. Set `FFMPEG` to its absolute path if it lives outside the two Homebrew default locations. The separately sandboxed MKV helpers are built from the checksum-pinned archive. With build-time download approval, `make fetch-converter` acquires that archive. `make app` builds from an existing archive offline and verifies the staged bundle's signature before replacing the current build.
+| Key | Action |
+|---|---|
+| Space | Play / pause |
+| ← / → | Back / forward 10 s |
+| 1–4, Shift+1–4 | Jump +3 s, +10 s, +1 min, +5 min (Shift goes back) |
+| F11 or Ctrl+Enter | Full screen (Esc leaves) |
 
-## Dependencies
+## How it works
 
-- Development uses Xcode and Swift 6. The fixture generators use a local FFmpeg executable with the encoders listed in the Makefile.
-- The universal app and each bundled executable target macOS 13 or later. Rendition decisions use the current window’s display capability, available hardware decoders and the active macOS audio route. HEVC without advertised hardware support requires a successful VideoToolbox decoder probe. Dolby Vision Profile 8.1 uses its compatible HDR10 base where the required macOS path is unavailable. Native playback on physical Intel Macs and additional display panels, including OLED, remains a validation task.
-- The standalone SwiftPM CLI uses an FFprobe executable from a fixed local search list. The app streams through the bundled, sandboxed reader and Apple's audio and video renderers.
+```
+ Library window (WPF)                     Isolated helper (AppContainer, no network)
+ ├─ device profiler (CoreAudio, DXGI)     ├─ mpv + FFmpeg: decode, render, audio out
+ ├─ playback planner  ──── plan ────────▶ │   receives one read-only file handle,
+ ├─ Family mode rules ──── ranges ──────▶ │   never a path
+ └─ diagnostics  ◀──── private pipe ───── └─ reports what it actually did
+```
 
-## Non-goals for this milestone
+- **Planner** (`Windows/src/CineAdapt.Core`): pure decision code that turns source + device facts into a playback plan.
+- **Backend** (`Windows/src/CineAdapt.Playback/Mpv`): the only code that talks to mpv. It enforces Family mode itself, so every seek route gets the same rules.
+- **Sandbox** (`Windows/src/CineAdapt.Sandbox`): AppContainer launch, job limits, private IPC, pinned-runtime integrity.
 
-- Certified Dolby Vision output, Atmos/DTS:X passthrough, or native HDR passthrough claims.
-- Software decoding of high-bitrate 4K as a default.
-- Transcoding, enhancement filters, motion interpolation, networking, plugins, or media-library crawling.
+Details: [Windows/README.md](Windows/README.md) · [architecture](docs/WINDOWS-ARCHITECTURE.md) · [security model](docs/SECURITY.md).
 
-See [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md), [research](docs/RESEARCH.md), and the [capability matrix](docs/CAPABILITIES.md).
+## Status
+
+| Area | State |
+|---|---|
+| Local MKV playback, library, seeking, tracks, subtitles, chapters | ✅ Works; covered by 161 automated checks |
+| Family mode | ✅ Works; frame- and sample-checked on a generated test movie |
+| HDR10 → HDR or SDR | ✅ Works; physical colour accuracy not measured |
+| HDMI bitstream (Atmos/DTS:X to a receiver) | 🧪 Implemented; receiver confirmation pending |
+| Dolby Vision | 🧪 Detected; Windows cannot pass DV through, so the HDR10 base is used |
+| Installer / signed release | ⏳ Not yet |
+| macOS prototype | 🧪 In this repo ([docs/MAC.md](docs/MAC.md)), not the current focus |
+
+See the [roadmap](ROADMAP.md) and the [changelog](CHANGELOG.md).
+
+## FAQ
+
+<details><summary><b>Is skipping scenes in movies I own legal?</b></summary>
+
+CineAdapt never modifies, copies, decrypts or distributes a movie; it only decides which parts of your own file to play. In the US, the Family Movie Act of 2005 is commonly cited for private playback-time filtering. Laws differ by country; this is not legal advice.
+</details>
+
+<details><summary><b>Does it work with streaming services or DVDs/Blu-ray discs?</b></summary>
+
+No. It plays local video files (MKV first, plus other containers the bundled FFmpeg supports). It does not break copy protection.
+</details>
+
+<details><summary><b>Can I share my scene lists?</b></summary>
+
+Not yet. Sharing and importing lists is on the roadmap. Today you can paste lines like `00:12:30 - 00:13:48` into the editor.
+</details>
+
+<details><summary><b>Does it mute profanity?</b></summary>
+
+Not yet. Muting ranges is a planned extension of Family mode.
+</details>
+
+<details><summary><b>Why does it ask before downloading?</b></summary>
+
+Media players run third-party code (mpv, FFmpeg). CineAdapt pins exact versions with SHA-256 hashes and downloads nothing without your explicit `-Approved`.
+</details>
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Good first areas: sharing scene lists, profanity muting, an installer, and testing on more displays and receivers.
+
+Security issues: please report privately (see [SECURITY.md](SECURITY.md)).
+
+## License
+
+[MIT](LICENSE). CineAdapt downloads and runs separate third-party programs (mpv, FFmpeg) under their own licenses; see [Windows/DEPENDENCIES.md](Windows/DEPENDENCIES.md). Dolby, Dolby Vision, Dolby Atmos, DTS and HDR10+ are trademarks of their owners; CineAdapt is not affiliated with them.

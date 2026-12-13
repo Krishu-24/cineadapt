@@ -12,14 +12,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Windows compilation failed' }
 Remove-Item Env:DOTNET_ROOT -ErrorAction SilentlyContinue
 & "$PSScriptRoot\scripts\build-container-probe.ps1"
 if ($IsolationCheck) {
-    $vs = 'C:\Program Files\Microsoft Visual Studio\18\Community'
-    $vc = (Get-ChildItem "$vs\VC\Tools\MSVC" -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
-    $sdk = 'C:\Program Files (x86)\Windows Kits\10'
-    $sdkVersion = (Get-ChildItem "$sdk\Include" -Directory | Sort-Object Name -Descending | Select-Object -First 1).Name
+    . "$PSScriptRoot\scripts\msvc.ps1"
     $probe = Join-Path $out 'probe-runtime'
     New-Item -ItemType Directory -Force $probe | Out-Null
-    $includes = @("/I$vc\include", "/I$sdk\Include\$sdkVersion\ucrt", "/I$sdk\Include\$sdkVersion\shared", "/I$sdk\Include\$sdkVersion\um")
-    $libs = @("/LIBPATH:$vc\lib\x64", "/LIBPATH:$sdk\Lib\$sdkVersion\ucrt\x64", "/LIBPATH:$sdk\Lib\$sdkVersion\um\x64")
     & "$vc\bin\Hostx64\x64\cl.exe" /nologo /MT /O2 @includes "$PSScriptRoot\native\IsolationProbe.cpp" "/Fo$out\IsolationProbe.obj" "/Fe$probe\IsolationProbe.exe" /link /SUBSYSTEM:WINDOWS @libs
     if ($LASTEXITCODE -ne 0) { throw 'Isolation probe compilation failed' }
 }

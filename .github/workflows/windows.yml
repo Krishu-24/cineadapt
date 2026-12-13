@@ -1,0 +1,23 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main, windows-port]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404
+      - name: Build the .NET solution (warnings include unused usings)
+        run: dotnet build Windows/CineAdapt.Windows.slnx -c Release --nologo -p:EnforceCodeStyleInBuild=true
+      - name: Build the sandboxed container header helper (MSVC)
+        shell: pwsh
+        run: ./Windows/scripts/build-container-probe.ps1

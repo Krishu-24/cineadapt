@@ -1,0 +1,20 @@
+name: Feature request
+description: An idea for CineAdapt.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation and why the current app doesn't cover it.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Family mode, Picture / HDR, Sound / surround, Library, Controls / remote, Install / setup, Other]

@@ -44,22 +44,22 @@ namespace CineAdapt.Windows {
             try {
                 string file = Path.Combine(folder, "marked-scenes.json");
                 var store = new SkipStore(file);
-                assert(store.Enabled && store.Ranges(@"E:\mov\Clayface.mkv", 1000).Count == 0, "family mode store: starts empty with skipping on");
-                store.SetRanges(@"E:\mov\Clayface.mkv", 1000, merged.Ranges);
+                assert(store.Enabled && store.Ranges(@"E:\mov\Example.mkv", 1000).Count == 0, "family mode store: starts empty with skipping on");
+                store.SetRanges(@"E:\mov\Example.mkv", 1000, merged.Ranges);
                 store.SetRanges(@"E:\mov\Other.mkv", 2000, new[] { new SkipRange(1, 2) });
                 store.Enabled = false;
                 var reopened = new SkipStore(file);
-                assert(!reopened.Enabled && reopened.Ranges(@"D:\moved\clayface.MKV", 1000).Count == 2 && reopened.Ranges(@"E:\mov\Clayface.mkv", 1001).Count == 0,
+                assert(!reopened.Enabled && reopened.Ranges(@"D:\moved\example.MKV", 1000).Count == 2 && reopened.Ranges(@"E:\mov\Example.mkv", 1001).Count == 0,
                     "family mode store: ranges and the setting survive a restart; a moved file keeps its ranges; a different file does not share them");
-                assert(reopened.Active(@"E:\mov\Clayface.mkv", 1000).Count == 0 && reopened.Ranges(@"E:\mov\Clayface.mkv", 1000).Count == 2,
+                assert(reopened.Active(@"E:\mov\Example.mkv", 1000).Count == 0 && reopened.Ranges(@"E:\mov\Example.mkv", 1000).Count == 2,
                     "family mode store: turning skipping off keeps the saved ranges but enforces none");
                 reopened.Enabled = true;
-                assert(reopened.Active(@"E:\mov\Clayface.mkv", 1000).Count == 2, "family mode store: turning skipping back on enforces the saved ranges again");
+                assert(reopened.Active(@"E:\mov\Example.mkv", 1000).Count == 2, "family mode store: turning skipping back on enforces the saved ranges again");
                 string text = File.ReadAllText(file);
-                assert(!text.Contains("Clayface", StringComparison.OrdinalIgnoreCase) && !text.Contains("\\") && !text.Contains("E:") && text.Contains(SkipStore.Key("x/clayface.mkv", 1000)),
+                assert(!text.Contains("Example", StringComparison.OrdinalIgnoreCase) && !text.Contains("\\") && !text.Contains("E:") && text.Contains(SkipStore.Key("x/example.mkv", 1000)),
                     "family mode store: no file name or path is written, only a hash and times");
-                reopened.SetRanges(@"E:\mov\Clayface.mkv", 1000, new SkipRange[0]);
-                assert(new SkipStore(file).Ranges(@"E:\mov\Clayface.mkv", 1000).Count == 0 && new SkipStore(file).MovieCount == 1 && !File.ReadAllText(file).Contains(SkipStore.Key("clayface.mkv", 1000)),
+                reopened.SetRanges(@"E:\mov\Example.mkv", 1000, new SkipRange[0]);
+                assert(new SkipStore(file).Ranges(@"E:\mov\Example.mkv", 1000).Count == 0 && new SkipStore(file).MovieCount == 1 && !File.ReadAllText(file).Contains(SkipStore.Key("example.mkv", 1000)),
                     "family mode store: clearing removes the movie's entry and leaves other movies alone");
                 File.WriteAllText(file, "{ not json");
                 assert(new SkipStore(file).MovieCount == 0, "family mode store: a damaged file reads as empty");
