@@ -108,6 +108,10 @@ namespace CineAdapt.Windows {
                 Find<TextBlock>("SearchHint").Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
                 Refilter();
             };
+            // Clicking the selected movie again retries it after a read failure (no selection change fires for that click).
+            list.PreviewMouseLeftButtonUp += async delegate {
+                if (!closed && !refiltering && inspectionFailed) await InspectSelection();
+            };
             list.SelectionChanged += async delegate {
                 if (!closed && !refiltering) await InspectSelection();
             };
@@ -240,9 +244,11 @@ namespace CineAdapt.Windows {
         }
         async Task InspectSelection() {
             var movie = (list.SelectedItem as LibraryEntry)?.Movie;
-            if (movie == null || movie == displayed) return;
+            // Selecting the same movie again retries a file that could not be read (for example after reconnecting its drive).
+            if (movie == null || (movie == displayed && !inspectionFailed)) return;
             displayed = movie;
             source = null;
+            inspectionFailed = false;
             int current = ++version;
             if (inspector != null)
                 inspector.Dispose();
@@ -255,7 +261,8 @@ namespace CineAdapt.Windows {
                 RefreshPath();
                 return;
             }
-            // Paint the card immediately; a double-click starts playback and supplies its own metadata.
+            // Paint the card immediately (device lanes filled, file lanes "reading"); a double-click starts playback and supplies its own metadata.
+            RefreshPath();
             await Dispatcher.Yield(DispatcherPriority.Background);
             if (closed || current != version || IsPlaying(movie)) return;
             var backend = Backends.Create();
@@ -270,7 +277,13 @@ namespace CineAdapt.Windows {
                 source = SourcePresentation.From(backend);
                 RefreshPath();
                 BuildSourceDetails(movie);
-            } catch (Exception ex) { if (!closed && current == version) inspectionNotice.Text = ex.Message; } finally { if (ReferenceEquals(inspector, backend)) inspector = null; backend.Dispose(); }
+            } catch (Exception ex) {
+                if (!closed && current == version) {
+                    inspectionNotice.Text = ex.Message;
+                    inspectionFailed = true;
+                    RefreshPath();
+                }
+            } finally { if (ReferenceEquals(inspector, backend)) inspector = null; backend.Dispose(); }
         }
         void BuildDetails(Movie movie) {
             details.Children.Clear();
@@ -415,7 +428,7 @@ namespace CineAdapt.Windows {
                 host.Children.Add(badge);
             }
         }
-        bool showingLive;
+        bool showingLive, inspectionFailed;
         bool IsPlaying(Movie movie) {
             return movie != null && player != null && !player.IsDisposed && player.MoviePath == movie.Path;
         }
@@ -428,8 +441,15 @@ namespace CineAdapt.Windows {
             AudioSnapshot audio = live ? player.Audio : this.audio;
             DisplaySnapshot display = live ? player.Display : this.display;
             if (live) source = info;
-            if (info == null)
+            // The device lanes describe this PC, not the file: show them even before (or without) the file's headers.
+            ShowDevices(display, audio);
+            if (info == null) {
+                pictureSource.Text = soundSource.Text = inspectionFailed ? "File could not be read" : "Reading file headers…";
+                pictureInfo.Text = soundInfo.Text = "";
+                pictureProcessing.Text = soundProcessing.Text = inspectionFailed ? "Needs the file's headers" : "Waiting for the file";
+                pictureProcessingInfo.Text = soundProcessingInfo.Text = "";
                 return;
+            }
             inspectionNotice.Text = demo ? "Sample metadata · no movie loaded" : "";
             pathCaption.Text = live ? "Current playback" : "Estimated from file headers";
             pathCaption.Foreground = live ? Cinema.Gold : Cinema.Muted;
@@ -456,14 +476,10 @@ namespace CineAdapt.Windows {
             pictureInfo.Text = info.PictureDetail ?? "";
             pictureProcessing.Text = live ? info.VideoDelivery : info.Picture.Contains("PQ") || info.Picture.Contains("Dolby") ? display.Hdr ? "HDR presentation requested" : "SDR tone mapping" : "Hardware decode preferred";
             pictureProcessingInfo.Text = live ? info.VideoDetail : "Source color and decoder checked during playback";
-            pictureDevice.Text = display.Width > 0 ? display.Width + " × " + display.Height + " display" : "Display unavailable";
-            pictureDeviceInfo.Text = display.Error ?? (display.Hdr ? "HDR active · " + display.Bits + " bits per color" : "SDR output · " + display.Bits + " bits per color");
             soundSource.Text = info.Sound;
             soundInfo.Text = info.SoundDetail ?? "";
             soundProcessing.Text = live ? info.AudioDelivery : "Channel PCM";
             soundProcessingInfo.Text = live ? info.AudioDetail : "Layout and rate checked when playback starts";
-            soundDevice.Text = audio.Name;
-            soundDeviceInfo.Text = audio.Channels > 0 ? audio.Channels + " device channels · " + (audio.Rate / 1000.0).ToString("0.###") + " kHz" : "Audio format unavailable";
             if (!Equals(play.Tag, live)) {
                 play.Tag = live;
                 play.Content = Cinema.Label(live ? "display" : "play", live ? "Show Player" : "Play MKV", Cinema.Color("#1A1408"));
@@ -473,6 +489,12 @@ namespace CineAdapt.Windows {
                 formatSignature = signature;
                 BuildFormatLookup();
             }
+        }
+        void ShowDevices(DisplaySnapshot display, AudioSnapshot audio) {
+            pictureDevice.Text = display.Width > 0 ? display.Width + " × " + display.Height + " display" : "Display unavailable";
+            pictureDeviceInfo.Text = display.Error ?? (display.Hdr ? "HDR active · " + display.Bits + " bits per color" : "SDR output · " + display.Bits + " bits per color");
+            soundDevice.Text = String.IsNullOrEmpty(audio.Name) ? "Audio device unavailable" : audio.Name;
+            soundDeviceInfo.Text = audio.Channels > 0 ? audio.Channels + " device channels · " + (audio.Rate / 1000.0).ToString("0.###") + " kHz" : audio.Error ?? "Audio format unavailable";
         }
         void BuildFormatLookup() {
             var content = new StackPanel();
