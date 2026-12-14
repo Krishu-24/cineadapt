@@ -78,6 +78,17 @@ namespace CineAdapt.Windows {
                 current.Place(screenBounds, visible, raiseToTop);
         }
         public IntPtr VideoWindow => surface?.Handle ?? IntPtr.Zero;
+        // The renderer's window exists before it has drawn anything; until it has, it shows whatever is behind it.
+        // Ready once a frame was shown after the window appeared (a playback restart, or the clock moving), or after 2 s.
+        int restartsAtAttach; double? positionAtAttach; Stopwatch attachClock;
+        public bool PictureReady {
+            get {
+                if (surface == null || attachClock == null) return false;
+                if (Volatile.Read(ref restarts) > restartsAtAttach || attachClock.ElapsedMilliseconds > 2000) return true;
+                double? now = Real("time-pos");
+                return now.HasValue && positionAtAttach.HasValue && Math.Abs(now.Value - positionAtAttach.Value) > 0.04 && !Flag("seeking");
+            }
+        }
         readonly StringBuilder logTail = new StringBuilder();
         internal string HelperLog {
             get {
@@ -659,6 +670,9 @@ namespace CineAdapt.Windows {
                         attached.Dispose();
                         throw new OperationCanceledException();
                     }
+                    restartsAtAttach = restarts;
+                    positionAtAttach = Real("time-pos");
+                    attachClock = Stopwatch.StartNew();
                     surface = attached;
                 }
             }
@@ -717,6 +731,9 @@ namespace CineAdapt.Windows {
                 args.Add("--gpu-context=d3d11");
                 args.Add("--force-window=yes");
                 args.Add("--geometry=1x1+0+0");
+                // The broker owns this window's size and place; mpv must not resize it when the first frame arrives
+                // (after a restart that happens after placement and left the picture at the screen corner).
+                args.Add("--auto-window-resize=no");
                 args.Add("--border=no");
                 args.Add("--title=CineAdapt video");
                 args.Add("--target-colorspace-hint=auto");
@@ -785,7 +802,7 @@ namespace CineAdapt.Windows {
                 if (evt == "file-loaded")
                     loaded = true;
                 if (evt == "playback-restart")
-                    restarts++;
+                    Interlocked.Increment(ref restarts);
                 if (evt == "client-message") {
                     object[] args = Json.Array(Json.Get(message, "args"));
                     if (args.Length == 1) {

@@ -164,7 +164,7 @@ namespace CineAdapt.Windows {
                 skipChanged = delegate { if (!closing && IsHandleCreated) BeginInvoke(new Action(async () => await ApplySkip())); };
                 SkipStore.Shared.Changed += skipChanged;
             };
-            timer.Tick += async delegate { if (closing) return; if (backend != null) { var action = backend.ConsumeUiAction(); if (action == PlayerAction.EnterFullscreen || (action == PlayerAction.ExitFullscreen && fullScreen)) ToggleFullscreen(); double delta = backend.ConsumeSeekDelta(); if (delta != 0) await Act(() => backend.Seek(delta, false)); } if (transport != null) transport.Update(); bool settling = stableRoute > 0 || stableDisplay > 0; int audit = notifications != null && notifications.Available && !settling ? 300 : 30; if ((devicesDirty && DateTime.UtcNow - lastDevices > TimeSpan.FromSeconds(1)) || ++routeTicks >= audit) { routeTicks = 0; devicesDirty = false; lastDevices = DateTime.UtcNow; await RefreshRoute(); } };
+            timer.Tick += async delegate { if (closing) return; if (backend != null && backdrop.Visible && backend.PictureReady) SyncVideo(); if (backend != null) { var action = backend.ConsumeUiAction(); if (action == PlayerAction.EnterFullscreen || (action == PlayerAction.ExitFullscreen && fullScreen)) ToggleFullscreen(); double delta = backend.ConsumeSeekDelta(); if (delta != 0) await Act(() => backend.Seek(delta, false)); } if (transport != null) transport.Update(); bool settling = stableRoute > 0 || stableDisplay > 0; int audit = notifications != null && notifications.Available && !settling ? 300 : 30; if ((devicesDirty && DateTime.UtcNow - lastDevices > TimeSpan.FromSeconds(1)) || ++routeTicks >= audit) { routeTicks = 0; devicesDirty = false; lastDevices = DateTime.UtcNow; await RefreshRoute(); } };
             Move += delegate {
                 devicesDirty = true;
                 SyncVideo();
@@ -189,7 +189,9 @@ namespace CineAdapt.Windows {
                 }
                 if (backend == null)
                     return;
-                if (e.KeyCode == Forms.Keys.Space || e.KeyCode == Forms.Keys.MediaPlayPause) {
+                // The Play/Pause media key is left to WM_APPCOMMAND, which Windows also generates from it (and which remotes
+                // send directly): handling both toggled twice, so the key appeared to do nothing.
+                if (e.KeyCode == Forms.Keys.Space) {
                     e.SuppressKeyPress = true;
                     await Act(() => backend.TogglePause());
                 } else if (e.KeyCode == Forms.Keys.Left || e.KeyCode == Forms.Keys.Right) {
@@ -229,8 +231,12 @@ namespace CineAdapt.Windows {
                 return;
             var viewport = RectangleToScreen(ClientRectangle);
             bool visible = Visible && WindowState != Forms.FormWindowState.Minimized;
-            bool hasVideo = backend != null && backend.VideoWindow != IntPtr.Zero;
-            backdrop.Visible = !hasVideo;
+            bool hasVideo = backend != null && backend.VideoWindow != IntPtr.Zero && backend.PictureReady;
+            if (backdrop.Visible != !hasVideo) {
+                backdrop.Visible = !hasVideo;
+                if (!hasVideo)
+                    backdrop.Refresh(); // paint now: the renderer that covered this area is already gone
+            }
             backend?.PlaceVideo(viewport, visible, raise);
         }
         internal async Task Act(Func<Task> action) {

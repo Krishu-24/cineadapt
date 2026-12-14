@@ -60,6 +60,12 @@ namespace CineAdapt.Windows {
                 case "responsiveness":
                     if (args.Length == 2) return ResponsivenessCheck.Run(args[1]);
                     break;
+                case "picture-switch":
+                    if (args.Length == 2) return PictureSwitchCheck.Run(args[1]);
+                    break;
+                case "remote":
+                    if (args.Length == 2) return RemoteCheck.Run(args[1]);
+                    break;
                 case "probe-loop":
                     if (args.Length == 3) return ResponsivenessCheck.ProbeLoop(args[1], Int32.Parse(args[2]));
                     break;

@@ -115,6 +115,13 @@ namespace CineAdapt.Windows {
             list.SelectionChanged += async delegate {
                 if (!closed && !refiltering) await InspectSelection();
             };
+            // Remote OK / Enter on a movie plays it (arrow keys already move through the list).
+            list.PreviewKeyDown += delegate (object sender, KeyEventArgs e) {
+                if ((e.Key == Key.Enter || e.Key == Key.Return) && Keyboard.Modifiers == ModifierKeys.None && list.SelectedItem is LibraryEntry entry) {
+                    Start(entry.Movie, false);
+                    e.Handled = true;
+                }
+            };
             list.MouseDoubleClick += delegate (object sender, MouseButtonEventArgs e) {
                 if (ItemsControl.ContainerFromElement(list, e.OriginalSource as DependencyObject) is ListBoxItem row &&
                     row.DataContext is LibraryEntry entry) Start(entry.Movie, false);

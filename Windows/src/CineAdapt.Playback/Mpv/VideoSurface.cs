@@ -107,15 +107,27 @@ namespace CineAdapt.Windows {
                 }
                 Apply(true);
                 attached.Set();
+                var since = System.Diagnostics.Stopwatch.StartNew();
                 while (true) {
-                    signal.WaitOne(500);
+                    // Watch closely while the renderer starts (it may still move or resize its own window), then relax.
+                    signal.WaitOne(since.ElapsedMilliseconds < 5000 ? 50 : 500);
                     lock (gate) {
                         if (disposed)
                             return;
+                        if (!dirty && shown && Drifted())
+                            dirty = true;
                     }
                     Apply(false);
                 }
             } catch (Exception ex) { failure = ex; attached.Set(); }
+        }
+
+        // Reading another process's window rectangle sends it no message, so this never waits on the helper.
+        bool Drifted() {
+            Rect actual;
+            if (desired.Width <= 0 || desired.Height <= 0 || !GetWindowRect(window, out actual))
+                return false;
+            return actual.Left != desired.X || actual.Top != desired.Y || actual.Right - actual.Left != desired.Width || actual.Bottom - actual.Top != desired.Height;
         }
 
         bool shown;
@@ -165,6 +177,7 @@ namespace CineAdapt.Windows {
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)] static extern IntPtr SetWindowLongPtr(IntPtr window, int index, IntPtr value);
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rect rect);
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
         [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
         [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);

@@ -141,6 +141,7 @@ namespace CineAdapt.Core {
         // Video window placement and gestures; the video lives in the helper, the UI only publishes geometry.
         void PlaceVideo(Rectangle screenBounds, bool visible, bool raiseToTop);
         IntPtr VideoWindow { get; }
+        bool PictureReady { get; } // the video window has drawn a frame (until then the player shows its black backdrop)
         PlayerAction ConsumeUiAction();
         double ConsumeSeekDelta();
     }

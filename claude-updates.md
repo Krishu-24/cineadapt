@@ -237,6 +237,18 @@ User decisions: MIT license; fast-forward `main` to `windows-port`; v0.1.0 sourc
 | Build | Native helpers now find MSVC through `vswhere` (`Windows/scripts/msvc.ps1`): any Visual Studio 2022+ edition or Build Tools, instead of a hard-coded VS 18 Community path. Rebuilt and verified here. |
 | Not verified | Competitor details come from their own pages and forum posts (not tested). The CI workflow's first run is checked after the push. |
 
+## 9n. See-through player after a picture change, Play/Pause key, remote OK (14 December 2026)
+
+User report: the player "went transparent" after switching Picture from Automatic to HDR10 on movie B, froze for about 3 s two seconds in, and asked whether remote control still works.
+
+| | |
+|---|---|
+| See-through player | Reproduced on every fixture with a new check (`picture-switch <file>`): a magenta window behind the player, the player's centre sampled from the screen. After any picture switch the new renderer window sat at the screen corner, 166 × 47, instead of over the player: mpv resized its own window when its first frame arrived, after CineAdapt had placed it (on a restart the first frame comes later, because playback resumes mid-movie). Fixes: `--auto-window-resize=no` (supported by the bundled mpv 0.42); the video surface now re-places the window whenever it drifts (checked every 50 ms for the first 5 s, then every 500 ms; reading another process's window rectangle sends it no message); the black backdrop stays until the new renderer has shown a frame (`PictureReady`). Now PASS on `hdr10`, `codecs` and `seek-1080p-10min` for Automatic → HDR10 Base → SDR → Automatic, with the window exactly on the player and the position kept. |
+| Play/Pause media key | Did nothing: the key was handled as a key press and again as the `WM_APPCOMMAND` Windows makes from it, so it paused and resumed at once. Now left to `WM_APPCOMMAND` only (the same message remotes send). |
+| Remote | New check (`remote <folder>`) with real key presses and remote commands: library Down/Up, **OK (Enter) now plays the selected movie** (it did nothing before, so a remote could not start a movie from the list), player Left/Right, number keys, Space, Play/Pause key, remote fast-forward / rewind / play-pause, all again after a picture switch. All passed when the PC was idle; the check stops sending keys if another window comes to the front. |
+| Freeze at 2 s | Not reproduced: on the fixtures the clock never stops for more than 42 ms in the first 5 s, and the responsiveness check shows a 1.6 s open, 0 drops and 0 rebuffers. Movie B is on the external drive that logged thousands of read errors (disk event 51) and is now disconnected, so it could not be played here; a read stall there matches a multi-second freeze. Unknown until it is replayed from a healthy disk. |
+| Tests | `build.ps1 -Test` 161 PASS; `skip` exit 0; `responsiveness`, `picture-switch` (3 fixtures) and `remote` as above. |
+
 ## 10. What remains and why it was not done
 
 | Item | Blocker |
