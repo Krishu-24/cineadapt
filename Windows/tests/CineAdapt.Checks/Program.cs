@@ -66,6 +66,9 @@ namespace CineAdapt.Windows {
                 case "remote":
                     if (args.Length == 2) return RemoteCheck.Run(args[1]);
                     break;
+                case "library-cards":
+                    if (args.Length == 2) return LibraryCardsCheck.Run(args[1]);
+                    break;
                 case "probe-loop":
                     if (args.Length == 3) return ResponsivenessCheck.ProbeLoop(args[1], Int32.Parse(args[2]));
                     break;
